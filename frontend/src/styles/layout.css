@@ -1,0 +1,1191 @@
+.app-shell {
+    height: 100vh;
+    display: grid;
+    grid-template-columns: 250px 1fr;
+    overflow: hidden;
+    transition: grid-template-columns 0.2s ease;
+    background: var(--bg);
+}
+
+.app-shell-collapsed {
+    grid-template-columns: 84px 1fr;
+}
+
+.app-shell-collapsed .sidebar-module-routes {
+    display: none;
+}
+
+.sidebar {
+    background: var(--sidebar);
+    color: var(--sidebar-text);
+    padding: 18px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    overflow-y: auto;
+    height: 100vh;
+    position: sticky;
+    top: 0;
+    transition: padding 0.2s ease;
+    border-right: 1px solid var(--white-04);
+}
+
+.sidebar-collapsed {
+    padding: 18px 10px;
+}
+
+.sidebar-top {
+    display: grid;
+    gap: 12px;
+}
+
+.brand-wrap {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.brand {
+    font-size: 24px;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+    padding: 0 10px;
+    color: var(--sidebar-text);
+}
+
+.sidebar-toggle {
+    width: 34px;
+    height: 34px;
+    border: 1px solid var(--white-12);
+    background: var(--white-04);
+    color: var(--text-on-dark);
+    border-radius: 10px;
+    cursor: pointer;
+    display: grid;
+    place-items: center;
+    transition: background 0.2s ease, border-color 0.2s ease;
+}
+
+.sidebar-toggle:hover {
+    background: var(--white-08);
+    border-color: var(--white-18);
+}
+
+.sidebar-group {
+    display: grid;
+    gap: 10px;
+}
+
+.sidebar-link {
+    padding: 12px 14px;
+    border-radius: 12px;
+    color: var(--sidebar-text);
+    transition: background 0.2s ease, color 0.2s ease;
+    display: block;
+    font-size: 14px;
+    line-height: 1.2;
+}
+
+.sidebar-link-with-icon {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.sidebar-link:hover {
+    background: var(--sidebar-hover);
+    color: var(--sidebar-text);
+}
+
+.sidebar-link.active,
+.sidebar-link-nested.active {
+    background: var(--primary-soft-24);
+    color: var(--sidebar-text);
+}
+
+.sidebar-link-collapsed-group {
+    justify-content: center;
+    padding: 12px 10px;
+}
+
+.sidebar-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 18px;
+    flex-shrink: 0;
+}
+
+.sidebar-module {
+    display: grid;
+    gap: 8px;
+}
+
+.sidebar-module-active .sidebar-module-title {
+    color: var(--sidebar-text);
+}
+
+.sidebar-module-toggle {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 14px 4px;
+    background: transparent;
+    border: none;
+    color: inherit;
+    cursor: pointer;
+    text-align: left;
+}
+
+.sidebar-module-title-left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.sidebar-module-title {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--sidebar-text-soft);
+}
+
+.sidebar-module-icon,
+.sidebar-module-chevron {
+    color: var(--sidebar-text-soft);
+}
+
+.sidebar-module-routes {
+    display: grid;
+    gap: 6px;
+    padding-left: 10px;
+    border-left: 1px solid var(--white-08);
+    margin-left: 14px;
+}
+
+.sidebar-link-nested {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    font-size: 14px;
+    color: var(--sidebar-text);
+}
+
+.sidebar-link-nested:hover {
+    background: var(--sidebar-hover);
+    color: var(--sidebar-text);
+}
+
+.sidebar-link-nested.active {
+    background: var(--primary-soft);
+    color: var(--text-on-dark);
+}
+
+.app-shell-collapsed .sidebar-link-with-icon {
+    justify-content: center;
+    padding-left: 10px;
+    padding-right: 10px;
+}
+
+.app-shell-collapsed .sidebar-link-with-icon span:not(.sidebar-icon) {
+    display: none;
+}
+
+.sidebar-module-toggle:hover .sidebar-module-title,
+.sidebar-module-toggle:hover .sidebar-module-chevron,
+.sidebar-module-toggle:hover .sidebar-module-icon {
+    color: var(--sidebar-text);
+}
+
+.content-shell {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    height: 100vh;
+    overflow: hidden;
+    background: var(--bg-gradient);
+}
+
+.topbar {
+    height: 56px;
+    background: var(--topbar);
+    border-bottom: 1px solid var(--white-06);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 14px;
+    flex-shrink: 0;
+}
+
+.topbar-left {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    color: var(--text-on-dark-soft);
+    font-size: 14px;
+}
+
+.topbar-clock {
+    color: var(--text-on-dark);
+    font-weight: 700;
+    letter-spacing: 0.02em;
+}
+
+.topbar-user {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    color: var(--text-on-dark-soft);
+    font-size: 14px;
+}
+
+.page-wrap {
+    padding: 18px 20px 22px;
+    display: grid;
+    gap: 18px;
+    overflow-y: auto;
+    min-height: 0;
+}
+
+.page-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+}
+
+.page-title {
+    margin: 0;
+    font-size: 28px;
+    font-weight: 700;
+    color: var(--text-on-dark);
+}
+
+.page-subtitle {
+    margin: 6px 0 0;
+    color: var(--text-on-dark-soft);
+    font-size: 14px;
+}
+
+.notification-widget {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+}
+
+.notification-button {
+    position: relative;
+    width: 36px;
+    height: 36px;
+    border: 1px solid var(--border-light);
+    border-radius: 12px;
+    background: var(--white-04);
+    color: var(--text-on-dark);
+    cursor: pointer;
+    display: grid;
+    place-items: center;
+}
+
+.notification-button:hover {
+    background: var(--primary-soft-20);
+    border-color: var(--primary);
+}
+
+.notification-badge {
+    position: absolute;
+    top: -5px;
+    right: -5px;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    border-radius: 999px;
+    background: var(--danger);
+    color: var(--white);
+    font-size: 11px;
+    font-weight: 900;
+    display: grid;
+    place-items: center;
+}
+
+.notification-panel {
+    position: absolute;
+    top: 44px;
+    right: 0;
+    width: min(380px, calc(100vw - 24px));
+    max-height: 520px;
+    border: 1px solid var(--border-light);
+    border-radius: 18px;
+    background: var(--surface);
+    box-shadow: var(--shadow-modal);
+    overflow: hidden;
+    z-index: 1000;
+}
+
+.notification-panel-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--border-light);
+}
+
+.notification-panel-header b {
+    display: block;
+    color: var(--text-on-dark);
+}
+
+.notification-panel-header span {
+    display: block;
+    margin-top: 4px;
+    color: var(--text-on-dark-soft);
+    font-size: 12px;
+}
+
+.notification-close {
+    border: none;
+    background: var(--white-08);
+    color: var(--text-on-dark);
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 20px;
+    line-height: 1;
+}
+
+.notification-list {
+    max-height: 380px;
+    overflow-y: auto;
+    display: grid;
+}
+
+.notification-item {
+    width: 100%;
+    border: none;
+    border-bottom: 1px solid var(--border-light);
+    background: transparent;
+    padding: 14px 16px;
+    text-align: left;
+    cursor: pointer;
+    color: var(--text-on-dark);
+}
+
+.notification-item:hover {
+    background: var(--white-04);
+}
+
+.notification-item-unread {
+    background: var(--primary-soft-16);
+}
+
+.notification-item-title {
+    font-weight: 800;
+    color: var(--text-on-dark);
+}
+
+.notification-item-body {
+    margin-top: 5px;
+    color: var(--text-on-dark-soft);
+    font-size: 13px;
+}
+
+.notification-item-meta {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    margin-top: 8px;
+    color: var(--text-on-dark-soft);
+    font-size: 11px;
+}
+
+.notification-empty {
+    padding: 18px;
+    color: var(--text-on-dark-soft);
+    text-align: center;
+}
+
+.notification-panel-footer {
+    padding: 12px 16px;
+    border-top: 1px solid var(--border-light);
+    display: flex;
+    justify-content: flex-end;
+}
+
+.notification-mark-all {
+    border: none;
+    background: var(--primary);
+    color: var(--white);
+    padding: 9px 12px;
+    border-radius: 10px;
+    cursor: pointer;
+    font-weight: 700;
+}
+
+.notification-mark-all:hover {
+    background: var(--primary-hover);
+}
+
+.sidebar-branding {
+    margin-top: auto;
+    padding: 14px 16px 18px;
+    color: var(--sidebar-text-soft);
+    font-size: 11px;
+    line-height: 1.4;
+    opacity: 0.72;
+    text-align: center;
+    border-top: 1px solid var(--border-light);
+}
+
+.sidebar-collapsed .sidebar-branding {
+    display: none;
+}
+
+@media (max-width: 960px) {
+    .app-shell {
+        grid-template-columns: 1fr;
+    }
+
+    .sidebar {
+        display: none;
+    }
+
+    .content-shell {
+        height: 100vh;
+    }
+
+    .topbar {
+        min-height: 56px;
+        height: auto;
+        gap: var(--space-3);
+        flex-wrap: wrap;
+        padding: var(--space-3);
+    }
+
+    .topbar-left,
+    .topbar-user {
+        min-width: 0;
+        flex-wrap: wrap;
+    }
+
+    .page-wrap {
+        padding: var(--space-4);
+        gap: var(--space-4);
+    }
+
+    .page-header {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .page-title {
+        font-size: 24px;
+    }
+}
+/* Concept-art navbar polish */
+.app-shell {
+    transition: grid-template-columns 0.36s cubic-bezier(.22,1.28,.36,1);
+}
+
+.sidebar {
+    animation: navbar-open-bounce 0.46s cubic-bezier(.2,.9,.25,1);
+}
+
+.sidebar-collapsed {
+    animation: navbar-close-bounce 0.44s cubic-bezier(.2,.9,.25,1);
+}
+
+.brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.brand-slime-logo {
+    position: relative;
+    display: inline-block;
+    width: 28px;
+    height: 24px;
+    flex: 0 0 auto;
+    overflow: hidden;
+    border: 1px solid color-mix(in srgb, var(--accent) 45%, rgba(255,255,255,0.24));
+    background:
+        radial-gradient(circle at 32% 28%, rgba(255,255,255,0.72) 0 12%, transparent 13%),
+        linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 55%, #8ef6cc));
+    box-shadow:
+        0 10px 26px color-mix(in srgb, var(--accent) 26%, transparent),
+        inset 0 -6px 12px rgba(0,0,0,0.14);
+    animation: slime-logo-morph 4.8s ease-in-out infinite;
+}
+
+.brand-slime-logo::after {
+    content: "";
+    position: absolute;
+    inset: -50% auto -50% 0;
+    width: 45%;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.56), transparent);
+    animation: slime-logo-shine 3.4s ease-in-out infinite;
+}
+
+.sidebar-link,
+.sidebar-module-toggle,
+.sidebar-toggle {
+    transition:
+        background 0.2s ease,
+        color 0.2s ease,
+        transform 0.2s ease,
+        border-color 0.2s ease,
+        box-shadow 0.2s ease;
+}
+
+.sidebar-link:hover,
+.sidebar-module-toggle:hover,
+.sidebar-toggle:hover {
+    transform: translateX(2px);
+}
+
+.sidebar-link.active,
+.sidebar-link-nested.active,
+.sidebar-module-active .sidebar-module-toggle {
+    box-shadow:
+        inset 3px 0 0 var(--accent),
+        0 10px 28px color-mix(in srgb, var(--accent) 14%, transparent);
+}
+
+.sidebar-icon {
+    transition: color 0.2s ease, filter 0.2s ease, transform 0.2s ease;
+}
+
+.sidebar-link:hover .sidebar-icon,
+.sidebar-link.active .sidebar-icon,
+.sidebar-link-nested.active .sidebar-icon,
+.sidebar-module-toggle:hover .sidebar-icon,
+.sidebar-module-active .sidebar-module-icon {
+    color: color-mix(in srgb, var(--accent) 72%, var(--text-on-dark));
+    filter: drop-shadow(0 0 8px color-mix(in srgb, var(--accent) 60%, transparent));
+    transform: translateY(-1px) scale(1.08);
+}
+
+.notification-panel {
+    animation: custom-select-in 0.2s ease-out;
+    transform-origin: top right;
+}
+
+/* SVG logo replacement */
+.brand-slime-logo {
+    width: 34px;
+    height: 34px;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+    overflow: visible;
+    animation: none;
+}
+
+.brand-slime-logo img {
+    width: 100%;
+    height: 100%;
+    display: block;
+    filter: drop-shadow(0 10px 22px color-mix(in srgb, var(--accent) 36%, transparent));
+}
+
+.brand-slime-logo::after {
+    display: none;
+}
+
+/* Accent-aware inline slime logo */
+.brand-slime-logo {
+    width: 31px;
+    height: 29px;
+    color: var(--accent);
+    filter: drop-shadow(0 10px 22px color-mix(in srgb, var(--accent) 34%, transparent));
+}
+
+.brand-slime-logo .slime-logo-svg {
+    width: 100%;
+    height: 100%;
+}
+
+
+/* Notification badge: keep unread counter outside the bell button without clipping. */
+.notification-widget {
+    overflow: visible;
+}
+
+.notification-button {
+    overflow: visible;
+}
+
+.notification-badge {
+    top: 0;
+    right: 0;
+    transform: translate(42%, -42%);
+    z-index: 2;
+    border: 2px solid var(--topbar);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--danger) 35%, transparent), 0 0 14px color-mix(in srgb, var(--danger) 42%, transparent);
+    pointer-events: none;
+}
+
+/* slime48: fixed branding, inverse accent notifications, clickable logo and developer modal. */
+.sidebar {
+    overflow: hidden;
+}
+
+.sidebar-top {
+    flex: 0 0 auto;
+}
+
+.sidebar-group {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    padding-right: 2px;
+}
+
+.sidebar-branding {
+    flex: 0 0 auto;
+    margin-top: 0;
+    position: relative;
+    background:
+        linear-gradient(180deg, color-mix(in srgb, var(--sidebar) 92%, transparent), var(--sidebar));
+    box-shadow: 0 -12px 24px color-mix(in srgb, var(--sidebar) 70%, transparent);
+}
+
+.brand-clickable {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+    color: var(--sidebar-text);
+    text-align: left;
+    border-radius: 16px;
+    padding: 6px 10px;
+    margin-left: -10px;
+    transition: transform 0.18s ease, filter 0.18s ease, background 0.18s ease;
+}
+
+.brand-clickable:hover {
+    background: color-mix(in srgb, var(--accent) 10%, transparent);
+    filter: drop-shadow(0 0 14px color-mix(in srgb, var(--accent) 22%, transparent));
+    transform: translateY(-1px) scale(1.015, 0.985);
+}
+
+.brand-clickable:active .brand-slime-logo {
+    transform: scale(1.16, 0.78) translateY(2px);
+    filter: drop-shadow(0 8px 18px var(--accent-inverse-glow));
+}
+
+.brand-clickable .brand-slime-logo {
+    transition: transform 0.18s cubic-bezier(.2, 1.5, .35, 1), filter 0.18s ease;
+}
+
+.notification-button-unread {
+    border-color: color-mix(in srgb, var(--accent-inverse) 72%, var(--border-light));
+    box-shadow:
+        0 0 0 1px color-mix(in srgb, var(--accent-inverse) 18%, transparent),
+        0 0 18px var(--accent-inverse-soft);
+}
+
+.notification-button-unread svg {
+    color: var(--accent-inverse);
+    filter: drop-shadow(0 0 8px var(--accent-inverse-glow));
+}
+
+.notification-badge {
+    background:
+        radial-gradient(circle at 35% 24%, rgba(255,255,255,0.64), transparent 28%),
+        linear-gradient(135deg, var(--accent-inverse), var(--accent-inverse-hover));
+    color: var(--accent-on-inverse);
+    border-color: var(--topbar);
+    box-shadow:
+        0 0 0 1px color-mix(in srgb, var(--accent-inverse) 48%, transparent),
+        0 0 16px var(--accent-inverse-glow),
+        inset 0 -3px 6px rgba(0,0,0,0.16);
+    animation: slime-badge-breathe 1.9s ease-in-out infinite;
+}
+
+.notification-panel-in {
+    animation: slime-panel-in 0.28s cubic-bezier(.2, 1.15, .32, 1) both;
+}
+
+.notification-panel-out {
+    pointer-events: none;
+    animation: slime-panel-out 0.24s ease-in both;
+}
+
+.notification-mark-all {
+    border: 1px solid color-mix(in srgb, var(--accent) 72%, var(--border-light));
+    background: var(--secondary-button);
+    color: var(--text-on-dark);
+    box-shadow:
+        0 0 0 1px color-mix(in srgb, var(--accent) 16%, transparent),
+        0 0 18px color-mix(in srgb, var(--accent) 24%, transparent),
+        inset 0 1px 0 rgba(255,255,255,0.08);
+    transition: background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+}
+
+.notification-mark-all:hover {
+    background: var(--secondary-button-hover);
+    border-color: color-mix(in srgb, var(--accent) 92%, var(--border-light));
+    box-shadow:
+        0 0 0 1px color-mix(in srgb, var(--accent) 28%, transparent),
+        0 0 24px color-mix(in srgb, var(--accent) 36%, transparent),
+        inset 0 1px 0 rgba(255,255,255,0.12);
+    transform: translateY(-1px) scale(1.012, 0.988);
+}
+
+.developer-modal-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 3000;
+    display: grid;
+    place-items: center;
+    padding: 24px;
+    background:
+        radial-gradient(circle at 18% 20%, color-mix(in srgb, var(--accent) 18%, transparent), transparent 32%),
+        radial-gradient(circle at 82% 78%, color-mix(in srgb, var(--accent-inverse) 18%, transparent), transparent 30%),
+        var(--modal-backdrop-bg);
+    backdrop-filter: blur(3px);
+}
+
+.developer-modal-backdrop-in {
+    animation: slime-modal-backdrop-in 0.22s ease-out both;
+}
+
+.developer-modal-backdrop-out {
+    animation: slime-backdrop-out 0.24s ease-in both;
+}
+
+.developer-modal {
+    position: relative;
+    width: min(520px, 100%);
+    padding: 30px;
+    border-radius: 32px 22px 36px 24px / 24px 38px 22px 36px;
+    background:
+        radial-gradient(circle at 26% 12%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 30%),
+        radial-gradient(circle at 74% 94%, color-mix(in srgb, var(--accent-inverse) 16%, transparent), transparent 28%),
+        color-mix(in srgb, var(--modal-bg) 94%, transparent);
+    border: 1px solid color-mix(in srgb, var(--accent) 38%, var(--border-light));
+    color: var(--text-on-dark);
+    box-shadow:
+        0 24px 80px rgba(0,0,0,0.34),
+        0 0 32px color-mix(in srgb, var(--accent) 20%, transparent),
+        inset 0 1px 0 rgba(255,255,255,0.1);
+    overflow: hidden;
+    isolation: isolate;
+}
+
+.developer-modal::before {
+    content: "";
+    position: absolute;
+    inset: -2px;
+    z-index: -1;
+    border-radius: inherit;
+    padding: 2px;
+    background: linear-gradient(120deg,
+        var(--accent),
+        var(--accent-inverse),
+        color-mix(in srgb, var(--accent) 40%, white),
+        var(--accent-hover),
+        var(--accent-inverse));
+    background-size: 260% 260%;
+    animation: slime-developer-border-wave 4.2s ease-in-out infinite;
+    -webkit-mask:
+        linear-gradient(#000 0 0) content-box,
+        linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+}
+
+.developer-modal-in {
+    animation: slime-modal-in 0.34s cubic-bezier(.2, 1.18, .32, 1) both;
+}
+
+.developer-modal-out {
+    animation: slime-modal-out 0.24s ease-in both;
+}
+
+.developer-modal-close {
+    position: absolute;
+    top: 14px;
+    right: 14px;
+    width: 34px;
+    height: 34px;
+    display: grid;
+    place-items: center;
+    border: 1px solid var(--border-light);
+    border-radius: 12px;
+    background: var(--white-08);
+    color: var(--text-on-dark);
+    cursor: pointer;
+}
+
+.developer-modal-logo {
+    width: 86px;
+    height: 78px;
+    color: var(--accent);
+    filter: drop-shadow(0 16px 32px color-mix(in srgb, var(--accent) 36%, transparent));
+    animation: route-loading-logo-float 1.8s ease-in-out infinite;
+}
+
+.developer-modal-logo .slime-logo-svg {
+    width: 100%;
+    height: 100%;
+}
+
+.developer-modal-kicker {
+    margin: 16px 0 8px;
+    color: var(--accent-inverse);
+    font-weight: 900;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    font-size: 11px;
+}
+
+.developer-modal h2 {
+    margin: 0;
+    font-size: 28px;
+    line-height: 1.08;
+}
+
+.developer-modal p {
+    margin: 12px 0 0;
+    color: var(--text-on-dark-soft);
+    line-height: 1.55;
+}
+
+.developer-modal-author-card {
+    margin-top: 18px;
+    padding: 14px;
+    display: grid;
+    gap: 5px;
+    border: 1px solid color-mix(in srgb, var(--accent) 34%, var(--border-light));
+    border-radius: 18px 12px 20px 14px / 13px 20px 12px 18px;
+    background: color-mix(in srgb, var(--surface-2) 78%, var(--accent) 8%);
+}
+
+.developer-modal-author-card span,
+.developer-modal-author-card small {
+    color: var(--text-on-dark-soft);
+}
+
+.developer-modal-author-card b {
+    color: var(--text-on-dark);
+}
+
+
+.developer-credits-canvas {
+    display: block;
+    width: 100%;
+    height: 72px;
+    font-family: inherit;
+    user-select: none;
+}
+
+.developer-social-links {
+    margin-top: 18px;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.developer-social-links a {
+    min-width: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 11px 10px;
+    border: 1px solid color-mix(in srgb, var(--accent) 38%, var(--border-light));
+    border-radius: 14px;
+    background: var(--secondary-button);
+    color: var(--text-on-dark);
+    font-weight: 800;
+    text-decoration: none;
+    transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+}
+
+.developer-social-links a:hover {
+    background: var(--secondary-button-hover);
+    border-color: color-mix(in srgb, var(--accent-inverse) 74%, var(--accent));
+    box-shadow: 0 0 20px var(--accent-inverse-soft);
+    transform: translateY(-2px) scale(1.018, 0.982);
+}
+
+@keyframes slime-badge-breathe {
+    0%, 100% {
+        transform: translate(42%, -42%) scale(1);
+        border-radius: 999px;
+    }
+    45% {
+        transform: translate(42%, -42%) scale(1.08, 0.94);
+        border-radius: 12px 999px 999px 999px;
+    }
+}
+
+html.slime-meltdown-active::before {
+    content: "";
+    position: fixed;
+    inset: -36% -12% -18%;
+    z-index: 2500;
+    pointer-events: none;
+    background:
+        radial-gradient(ellipse at 9% 2%, color-mix(in srgb, var(--accent) 72%, transparent) 0 7%, transparent 8% 100%),
+        radial-gradient(ellipse at 26% 0%, color-mix(in srgb, var(--accent-inverse) 62%, transparent) 0 6%, transparent 7% 100%),
+        radial-gradient(ellipse at 46% 1%, color-mix(in srgb, var(--accent) 62%, transparent) 0 8%, transparent 9% 100%),
+        radial-gradient(ellipse at 68% 0%, color-mix(in srgb, var(--accent-inverse) 56%, transparent) 0 6%, transparent 7% 100%),
+        radial-gradient(ellipse at 88% 2%, color-mix(in srgb, var(--accent) 70%, transparent) 0 9%, transparent 10% 100%),
+        linear-gradient(180deg,
+            color-mix(in srgb, var(--accent) 70%, transparent) 0%,
+            color-mix(in srgb, var(--accent-inverse) 42%, transparent) 34%,
+            transparent 74%);
+    clip-path: polygon(0 0, 100% 0, 100% 42%, 92% 57%, 86% 40%, 77% 64%, 71% 38%, 60% 58%, 51% 41%, 43% 65%, 37% 40%, 25% 59%, 18% 42%, 9% 62%, 0 44%);
+    mix-blend-mode: screen;
+    animation: slime-screen-drip 7.8s ease-in-out forwards;
+}
+
+html.slime-meltdown-active .sidebar,
+html.slime-meltdown-active .content-shell {
+    animation: slime-ui-melt 1.3s ease-in-out infinite;
+}
+
+html.slime-meltdown-active .card,
+html.slime-meltdown-active .btn,
+html.slime-meltdown-active .sidebar-link,
+html.slime-meltdown-active .sidebar-module-toggle,
+html.slime-meltdown-active .notification-button,
+html.slime-meltdown-active .brand-clickable {
+    animation: slime-element-wobble 0.92s ease-in-out infinite;
+}
+
+@media (max-width: 640px) {
+    .developer-modal {
+        padding: 24px 18px 20px;
+    }
+
+    .developer-social-links {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* slime49: keep mark-all button on the same secondary/inverse-accent visual system. */
+.notification-panel .notification-mark-all {
+    border: 1px solid color-mix(in srgb, var(--accent-inverse) 72%, var(--border-light));
+    background:
+        linear-gradient(var(--secondary-button), var(--secondary-button)) padding-box,
+        linear-gradient(120deg,
+            var(--accent-inverse),
+            color-mix(in srgb, var(--accent-inverse) 62%, var(--accent)),
+            var(--accent),
+            var(--accent-inverse-hover),
+            var(--accent-inverse)) border-box;
+    background-size: 100% 100%, 260% 260%;
+    color: var(--text-on-dark);
+    box-shadow:
+        0 0 0 1px color-mix(in srgb, var(--accent-inverse) 18%, transparent),
+        0 0 18px var(--accent-inverse-soft),
+        inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.notification-panel .notification-mark-all:hover {
+    background:
+        linear-gradient(var(--secondary-button-hover), var(--secondary-button-hover)) padding-box,
+        linear-gradient(120deg,
+            var(--accent-inverse),
+            var(--accent),
+            var(--accent-inverse-hover),
+            color-mix(in srgb, var(--accent-inverse) 58%, white),
+            var(--accent-inverse)) border-box;
+    background-size: 100% 100%, 260% 260%;
+    border-color: transparent;
+    box-shadow:
+        0 0 0 1px color-mix(in srgb, var(--accent-inverse) 28%, transparent),
+        0 0 28px var(--accent-inverse-glow),
+        inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    animation: slime-border-flow 1.8s ease-in-out infinite, slime-control-hover 1.2s ease-in-out infinite;
+}
+
+/* slime49: logo stays clickable, but without hover tooltip or helper copy. */
+.brand-clickable {
+    -webkit-tap-highlight-color: transparent;
+}
+
+.brand-clickable:focus-visible {
+    outline: 2px solid color-mix(in srgb, var(--accent) 82%, transparent);
+    outline-offset: 3px;
+}
+
+/* slime49: soft gel fullscreen meltdown, no angular polygons and no hard div edge. */
+html.slime-meltdown-active::before,
+html.slime-meltdown-active::after {
+    content: "";
+    position: fixed;
+    pointer-events: none;
+    z-index: 2500;
+    clip-path: none;
+    mix-blend-mode: screen;
+    transform-origin: 50% 8%;
+    will-change: transform, opacity, filter, border-radius;
+}
+
+html.slime-meltdown-active::before {
+    inset: -42vmax -22vmax -36vmax;
+    background:
+        radial-gradient(ellipse at 7% 10%, color-mix(in srgb, var(--accent) 82%, transparent) 0 8%, transparent 18%),
+        radial-gradient(ellipse at 20% 4%, color-mix(in srgb, var(--accent-inverse) 62%, transparent) 0 6%, transparent 16%),
+        radial-gradient(ellipse at 35% 12%, color-mix(in srgb, var(--accent) 72%, transparent) 0 9%, transparent 19%),
+        radial-gradient(ellipse at 52% 5%, color-mix(in srgb, var(--accent-inverse) 58%, transparent) 0 7%, transparent 17%),
+        radial-gradient(ellipse at 68% 10%, color-mix(in srgb, var(--accent) 68%, transparent) 0 10%, transparent 20%),
+        radial-gradient(ellipse at 86% 6%, color-mix(in srgb, var(--accent-inverse) 60%, transparent) 0 7%, transparent 18%),
+        radial-gradient(ellipse at 96% 13%, color-mix(in srgb, var(--accent) 76%, transparent) 0 9%, transparent 19%),
+        linear-gradient(180deg,
+            color-mix(in srgb, var(--accent) 58%, transparent) 0%,
+            color-mix(in srgb, var(--accent-inverse) 38%, transparent) 38%,
+            transparent 82%);
+    border-radius: 48% 52% 50% 50% / 30% 34% 66% 70%;
+    filter: blur(28px) saturate(1.3);
+    mask-image:
+        radial-gradient(ellipse at 50% 42%, #000 0 58%, rgba(0, 0, 0, 0.68) 72%, transparent 100%),
+        linear-gradient(to bottom, transparent 0%, #000 10%, #000 82%, transparent 100%);
+    -webkit-mask-image:
+        radial-gradient(ellipse at 50% 42%, #000 0 58%, rgba(0, 0, 0, 0.68) 72%, transparent 100%),
+        linear-gradient(to bottom, transparent 0%, #000 10%, #000 82%, transparent 100%);
+    animation: slime-screen-gel-flow 9s cubic-bezier(.18, .72, .25, 1) forwards;
+}
+
+html.slime-meltdown-active::after {
+    inset: -24vmax -14vmax -20vmax;
+    z-index: 2501;
+    background:
+        radial-gradient(circle at 15% 12%, color-mix(in srgb, var(--accent-inverse) 52%, transparent) 0 5%, transparent 15%),
+        radial-gradient(circle at 29% 7%, color-mix(in srgb, var(--accent) 58%, transparent) 0 7%, transparent 18%),
+        radial-gradient(circle at 48% 10%, color-mix(in srgb, var(--accent-inverse) 46%, transparent) 0 5%, transparent 16%),
+        radial-gradient(circle at 63% 5%, color-mix(in srgb, var(--accent) 54%, transparent) 0 7%, transparent 18%),
+        radial-gradient(circle at 78% 11%, color-mix(in srgb, var(--accent-inverse) 50%, transparent) 0 5%, transparent 15%),
+        radial-gradient(circle at 91% 7%, color-mix(in srgb, var(--accent) 52%, transparent) 0 6%, transparent 17%),
+        radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--accent) 34%, transparent) 0 22%, transparent 66%);
+    border-radius: 38% 62% 54% 46% / 42% 40% 60% 58%;
+    filter: blur(18px) saturate(1.42);
+    mask-image: radial-gradient(ellipse at 50% 42%, #000 0 56%, rgba(0, 0, 0, 0.54) 72%, transparent 100%);
+    -webkit-mask-image: radial-gradient(ellipse at 50% 42%, #000 0 56%, rgba(0, 0, 0, 0.54) 72%, transparent 100%);
+    animation: slime-screen-blob-fall 9s cubic-bezier(.2, .76, .28, 1) forwards;
+}
+
+html.slime-meltdown-active .sidebar,
+html.slime-meltdown-active .content-shell {
+    animation: slime-page-slush 1.34s ease-in-out infinite !important;
+}
+
+html.slime-meltdown-active .card,
+html.slime-meltdown-active .btn,
+html.slime-meltdown-active .sidebar-link,
+html.slime-meltdown-active .sidebar-module-toggle,
+html.slime-meltdown-active .notification-button,
+html.slime-meltdown-active .brand-clickable {
+    animation: slime-element-liquefy 0.96s ease-in-out infinite !important;
+}
+
+/* slime51: developer modal also keeps its content surface stable; only the outer border flows. */
+.developer-modal-shell {
+    position: relative;
+    width: min(520px, 100%);
+    padding: 3px;
+    border-radius: 34px 24px 38px 26px / 26px 40px 24px 38px;
+    box-sizing: border-box;
+    isolation: isolate;
+}
+
+.developer-modal-shell::before,
+.developer-modal-shell::after {
+    content: "";
+    position: absolute;
+    pointer-events: none;
+}
+
+.developer-modal-shell::before {
+    inset: 0;
+    z-index: 0;
+    border-radius: inherit;
+    padding: 2px;
+    background: linear-gradient(120deg,
+        color-mix(in srgb, var(--accent) 18%, transparent),
+        var(--accent),
+        var(--accent-inverse),
+        color-mix(in srgb, var(--accent) 42%, white),
+        var(--accent-hover),
+        var(--accent-inverse),
+        color-mix(in srgb, var(--accent) 18%, transparent));
+    background-size: 320% 320%;
+    filter:
+        drop-shadow(0 0 12px color-mix(in srgb, var(--accent) 36%, transparent))
+        drop-shadow(0 0 20px color-mix(in srgb, var(--accent-inverse) 24%, transparent));
+    animation: slime-modal-border-flow 5.2s ease-in-out infinite;
+    -webkit-mask:
+        linear-gradient(#000 0 0) content-box,
+        linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+}
+
+.developer-modal-shell::after {
+    inset: -12px;
+    z-index: -1;
+    border-radius: inherit;
+    background:
+        radial-gradient(circle at 20% 18%, color-mix(in srgb, var(--accent) 34%, transparent), transparent 34%),
+        radial-gradient(circle at 80% 80%, color-mix(in srgb, var(--accent-inverse) 26%, transparent), transparent 38%);
+    filter: blur(18px);
+    opacity: 0.46;
+    animation: slime-modal-outer-glow-flow 7s ease-in-out infinite;
+}
+
+.developer-modal-shell-in {
+    animation: slime-modal-shell-in 0.34s cubic-bezier(.2, 1.08, .34, 1) both;
+}
+
+.developer-modal-shell-out {
+    pointer-events: none;
+    animation: slime-modal-shell-out 0.24s ease-in both;
+}
+
+.developer-modal {
+    width: 100%;
+    position: relative;
+    z-index: 1;
+    border-radius: 30px 20px 34px 22px / 22px 36px 20px 34px;
+    background:
+        radial-gradient(circle at 26% 12%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 30%),
+        radial-gradient(circle at 74% 94%, color-mix(in srgb, var(--accent-inverse) 10%, transparent), transparent 28%),
+        color-mix(in srgb, var(--modal-bg) 96%, transparent);
+    border: 1px solid color-mix(in srgb, var(--accent) 18%, var(--border-light));
+    box-shadow:
+        0 24px 80px rgba(0,0,0,0.34),
+        inset 0 1px 0 rgba(255,255,255,0.1);
+    animation: none !important;
+    transform: none !important;
+    filter: none !important;
+}
+
+.developer-modal::before {
+    display: none !important;
+}
+
+.developer-modal-in,
+.developer-modal-out {
+    animation: none !important;
+    transform: none !important;
+    filter: none !important;
+}
+
+@media (max-width: 640px) {
+    .developer-modal-shell {
+        width: 100%;
+    }
+}

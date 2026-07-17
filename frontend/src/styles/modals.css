@@ -1,0 +1,531 @@
+.modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: var(--modal-backdrop-bg);
+    display: grid;
+    place-items: center;
+    z-index: 1000;
+    padding: var(--space-6);
+    backdrop-filter: blur(3px);
+}
+
+.modal {
+    width: min(1200px, 100%);
+    max-height: calc(100vh - 48px);
+    overflow: hidden;
+    background: var(--modal-bg);
+    color: var(--text-on-dark);
+    border-radius: var(--radius-modal);
+    box-shadow: var(--shadow-modal);
+    border: 1px solid var(--border-light);
+    display: flex;
+    flex-direction: column;
+}
+
+.modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4);
+    padding: var(--space-5) var(--space-6);
+    border-bottom: 1px solid var(--border-light);
+    flex-shrink: 0;
+}
+
+.modal-title {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 800;
+    color: var(--text-on-dark);
+}
+
+.modal-close {
+    width: 36px;
+    height: 36px;
+    border: none;
+    background: var(--white-08);
+    color: var(--text-on-dark);
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    font-size: 22px;
+    line-height: 1;
+    transition: background var(--transition-fast), opacity var(--transition-fast);
+}
+
+.modal-close:hover {
+    background: var(--white-12);
+}
+
+.modal-body {
+    padding: var(--space-6);
+    overflow: auto;
+    min-height: 0;
+    flex: 1;
+}
+
+.modal-actions {
+    grid-column: 1 / -1;
+    display: flex;
+    gap: var(--space-3);
+    justify-content: flex-end;
+    align-items: center;
+    flex-wrap: wrap;
+    padding-top: var(--space-3);
+}
+
+.modal-actions .btn {
+    min-width: 120px;
+}
+
+.role-modal-layout {
+    display: grid;
+    grid-template-columns: minmax(280px, 360px) minmax(0, 1fr);
+    grid-template-rows: 1fr auto;
+    gap: var(--space-6);
+    height: 70vh;
+    max-height: 720px;
+    min-height: 420px;
+    overflow: hidden;
+}
+
+.role-modal-left {
+    min-height: 0;
+    max-height: 100%;
+    overflow-y: auto;
+    padding-right: 4px;
+    color: var(--text-on-dark);
+}
+
+.role-modal-right {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    max-height: 100%;
+    overflow: hidden;
+    color: var(--text-on-dark);
+}
+
+.role-flags-count {
+    color: var(--text-on-dark-soft);
+}
+
+.role-flags-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.role-flags-title {
+    font-size: 16px;
+    font-weight: 700;
+}
+
+.role-flags-count {
+    font-size: 13px;
+}
+
+.role-flag-groups {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    padding-right: 8px;
+}
+
+.role-flag-group {
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    flex-shrink: 0;
+    overflow: hidden;
+    transition: border-color 0.2s ease, transform 0.2s ease;
+}
+
+.role-flag-group:hover {
+    transform: translateY(-1px);
+}
+
+.role-flag-group-toggle {
+    width: 100%;
+    border: none;
+    padding: 14px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-weight: 700;
+    cursor: pointer;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    font-size: 12px;
+}
+
+.role-flag-group-body {
+    display: grid;
+    gap: var(--space-3);
+    padding: 0 16px 16px;
+    border-top: 1px solid var(--white-08);
+}
+
+.role-flag-item {
+    display: grid;
+    grid-template-columns: 18px 1fr;
+    gap: 12px;
+    align-items: start;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--white-08);
+}
+
+.role-flag-item:last-child {
+    border-bottom: none;
+}
+
+.role-flag-texts {
+    display: grid;
+    gap: 4px;
+}
+
+.role-flag-code {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--text-on-dark);
+}
+
+.role-flag-description {
+    font-size: 13px;
+    color: var(--text-on-dark-soft);
+}
+
+.role-modal-error {
+    grid-column: 1 / -1;
+    margin-top: 4px;
+}
+
+.user-modal-layout {
+    display: grid;
+    grid-template-rows: auto auto;
+    gap: 18px;
+    max-height: calc(100vh - 170px);
+    min-height: auto;
+    overflow: hidden;
+}
+
+.user-modal-grid {
+    display: grid;
+    gap: 18px;
+    overflow-y: auto;
+    padding-right: 6px;
+}
+
+@media (max-width: 960px) {
+    .role-modal-layout {
+        grid-template-columns: 1fr;
+    }
+
+    .modal-backdrop {
+        padding: var(--space-3);
+        align-items: stretch;
+    }
+
+    .modal {
+        width: 100%;
+        max-height: calc(100vh - 24px);
+        border-radius: var(--radius-xl);
+    }
+
+    .modal-header {
+        padding: var(--space-4);
+    }
+
+    .modal-body {
+        padding: var(--space-4);
+    }
+
+    .modal-actions {
+        justify-content: stretch;
+    }
+
+    .modal-actions .btn {
+        flex: 1;
+        min-width: 0;
+    }
+}
+/* Slime modal entrance */
+.modal-backdrop {
+    animation: slime-modal-backdrop-in 0.22s ease-out;
+}
+
+.modal {
+    animation: slime-modal-in 0.36s cubic-bezier(.22,1.18,.32,1);
+    transform-origin: 50% 42%;
+}
+
+/* UI-kit controls inside role/user modals */
+.user-modal-grid .ui-text-control,
+.user-modal-grid .custom-select-trigger {
+    min-height: 42px;
+}
+
+.role-modal-left .ui-text-control,
+.role-modal-right .ui-text-control,
+.role-modal-right .custom-select-trigger {
+    min-height: 42px;
+}
+
+.role-flag-item {
+    grid-template-columns: auto 1fr;
+}
+
+.role-flag-item .switch {
+    margin-top: 1px;
+}
+
+/* slime49: all shared modals use the same slime/glow language as the notification/developer overlays. */
+.modal-backdrop {
+    background:
+        radial-gradient(circle at 18% 18%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 34%),
+        radial-gradient(circle at 82% 78%, color-mix(in srgb, var(--accent-inverse) 16%, transparent), transparent 32%),
+        var(--modal-backdrop-bg);
+    backdrop-filter: blur(7px) saturate(1.12);
+}
+
+.modal-backdrop-in {
+    animation: slime-modal-backdrop-in 0.24s ease-out both;
+}
+
+.modal-backdrop-out {
+    pointer-events: none;
+    animation: slime-backdrop-out 0.26s ease-in both;
+}
+
+.modal {
+    position: relative;
+    isolation: isolate;
+    border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--border-light));
+    background:
+        radial-gradient(circle at 18% 8%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 30%),
+        radial-gradient(circle at 86% 92%, color-mix(in srgb, var(--accent-inverse) 13%, transparent), transparent 30%),
+        color-mix(in srgb, var(--modal-bg) 94%, transparent);
+    box-shadow:
+        var(--shadow-modal),
+        0 0 32px color-mix(in srgb, var(--accent) 14%, transparent),
+        inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.modal::before,
+.modal::after {
+    content: "";
+    position: absolute;
+    pointer-events: none;
+}
+
+.modal::before {
+    inset: -2px;
+    z-index: 0;
+    border-radius: inherit;
+    padding: 2px;
+    background: linear-gradient(120deg,
+        var(--accent),
+        var(--accent-inverse),
+        color-mix(in srgb, var(--accent) 42%, white),
+        var(--accent-hover),
+        var(--accent-inverse));
+    background-size: 260% 260%;
+    animation: slime-developer-border-wave 4.4s ease-in-out infinite;
+    -webkit-mask:
+        linear-gradient(#000 0 0) content-box,
+        linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+}
+
+.modal::after {
+    inset: 8px 10px auto auto;
+    z-index: 0;
+    width: min(280px, 42%);
+    height: min(180px, 28%);
+    border-radius: 48% 52% 42% 58% / 46% 38% 62% 54%;
+    background:
+        radial-gradient(circle at 34% 32%, color-mix(in srgb, var(--accent) 18%, transparent), transparent 58%),
+        radial-gradient(circle at 72% 72%, color-mix(in srgb, var(--accent-inverse) 14%, transparent), transparent 58%);
+    filter: blur(10px);
+    opacity: 0.5;
+    animation: slime-modal-surface-drift 6s ease-in-out infinite;
+}
+
+.modal-in {
+    animation: slime-modal-in 0.38s cubic-bezier(.2, 1.18, .32, 1) both;
+    transform-origin: 50% 42%;
+}
+
+.modal-out {
+    pointer-events: none;
+    animation: slime-modal-out 0.26s ease-in both;
+    transform-origin: 50% 58%;
+}
+
+.modal-header,
+.modal-body {
+    position: relative;
+    z-index: 1;
+}
+
+.modal-close {
+    border: 1px solid color-mix(in srgb, var(--accent-inverse) 36%, var(--border-light));
+    background: var(--secondary-button);
+    box-shadow:
+        0 0 0 1px color-mix(in srgb, var(--accent-inverse) 12%, transparent),
+        0 0 14px var(--accent-inverse-soft),
+        inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.modal-close:hover {
+    background: var(--secondary-button-hover);
+    border-color: color-mix(in srgb, var(--accent-inverse) 70%, var(--border-light));
+    box-shadow:
+        0 0 0 1px color-mix(in srgb, var(--accent-inverse) 22%, transparent),
+        0 0 22px var(--accent-inverse-glow),
+        inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+/* slime51: the modal surface is stable; the slime motion lives only on the outer shell. */
+.modal-shell {
+    position: relative;
+    width: min(1200px, 100%);
+    max-height: calc(100vh - 48px);
+    padding: 3px;
+    border-radius: calc(var(--radius-modal) + 8px);
+    display: flex;
+    min-height: 0;
+    box-sizing: border-box;
+    isolation: isolate;
+}
+
+.modal-shell::before,
+.modal-shell::after {
+    content: "";
+    position: absolute;
+    pointer-events: none;
+}
+
+.modal-shell::before {
+    inset: 0;
+    z-index: 0;
+    border-radius: inherit;
+    padding: 2px;
+    background: linear-gradient(120deg,
+        color-mix(in srgb, var(--accent) 18%, transparent),
+        var(--accent),
+        var(--accent-inverse),
+        color-mix(in srgb, var(--accent) 42%, white),
+        var(--accent-hover),
+        var(--accent-inverse),
+        color-mix(in srgb, var(--accent) 18%, transparent));
+    background-size: 320% 320%;
+    filter:
+        drop-shadow(0 0 12px color-mix(in srgb, var(--accent) 34%, transparent))
+        drop-shadow(0 0 18px color-mix(in srgb, var(--accent-inverse) 22%, transparent));
+    animation: slime-modal-border-flow 5.4s ease-in-out infinite;
+    -webkit-mask:
+        linear-gradient(#000 0 0) content-box,
+        linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+}
+
+.modal-shell::after {
+    inset: -10px;
+    z-index: -1;
+    border-radius: inherit;
+    background:
+        radial-gradient(circle at 18% 20%, color-mix(in srgb, var(--accent) 32%, transparent), transparent 34%),
+        radial-gradient(circle at 82% 76%, color-mix(in srgb, var(--accent-inverse) 24%, transparent), transparent 36%);
+    filter: blur(18px);
+    opacity: 0.42;
+    animation: slime-modal-outer-glow-flow 7.2s ease-in-out infinite;
+}
+
+.modal-shell-in {
+    animation: slime-modal-shell-in 0.34s cubic-bezier(.2, 1.08, .34, 1) both;
+}
+
+.modal-shell-out {
+    pointer-events: none;
+    animation: slime-modal-shell-out 0.26s ease-in both;
+}
+
+.modal {
+    width: 100%;
+    max-height: calc(100vh - 54px);
+    position: relative;
+    z-index: 1;
+    border-radius: var(--radius-modal);
+    border: 1px solid color-mix(in srgb, var(--accent) 18%, var(--border-light));
+    background: color-mix(in srgb, var(--modal-bg) 96%, transparent);
+    box-shadow:
+        var(--shadow-modal),
+        inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    animation: none !important;
+    transform: none !important;
+    filter: none !important;
+}
+
+.modal::before,
+.modal::after {
+    display: none !important;
+}
+
+.modal-in,
+.modal-out {
+    animation: none !important;
+    transform: none !important;
+    filter: none !important;
+}
+
+@media (max-width: 960px) {
+    .modal-shell {
+        width: 100%;
+        max-height: calc(100vh - 24px);
+        border-radius: calc(var(--radius-xl) + 7px);
+    }
+
+    .modal {
+        max-height: calc(100vh - 30px);
+        border-radius: var(--radius-xl);
+    }
+}
+
+
+/* slime52: ordinary shared modals keep stable surfaces without the slime outer border/glow.
+   The developer-info modal still has its own animated external shell in layout.css. */
+.modal-shell {
+    padding: 0;
+    border-radius: var(--radius-modal);
+    background: transparent;
+    box-shadow: none;
+    filter: none;
+}
+
+.modal-shell::before,
+.modal-shell::after {
+    content: none !important;
+    display: none !important;
+}
+
+.modal {
+    max-height: calc(100vh - 48px);
+    border: 1px solid var(--border-light);
+    box-shadow: var(--shadow-modal);
+}
+
+@media (max-width: 960px) {
+    .modal-shell {
+        padding: 0;
+        border-radius: var(--radius-xl);
+    }
+
+    .modal {
+        max-height: calc(100vh - 24px);
+    }
+}

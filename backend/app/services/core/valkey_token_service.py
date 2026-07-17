@@ -1,0 +1,256 @@
+import json
+import uuid
+from datetime import UTC, datetime, timedelta
+
+from app.core.valkey_keys import valkey_key
+from app.core.config import settings
+from app.core.valkey import valkey_client
+from app.core.security import create_refresh_token, hash_token
+from app.models.core.user import User
+
+
+def now_utc() -> datetime:
+    return datetime.now(UTC)
+
+
+def now_iso() -> str:
+    return now_utc().isoformat()
+
+
+def parse_device(user_agent: str | None) -> dict:
+    value = (user_agent or "").lower()
+
+    if "edg" in value:
+        browser = "Edge"
+    elif "chrome" in value:
+        browser = "Chrome"
+    elif "firefox" in value:
+        browser = "Firefox"
+    elif "safari" in value:
+        browser = "Safari"
+    else:
+        browser = "Unknown"
+
+    if "telegram" in value:
+        device = "Mobile WebView"
+    elif "mobile" in value or "android" in value or "iphone" in value:
+        device = "Mobile"
+    elif "windows" in value:
+        device = "Windows"
+    elif "macintosh" in value or "mac os" in value:
+        device = "macOS"
+    elif "linux" in value:
+        device = "Linux"
+    else:
+        device = "Unknown"
+
+    return {
+        "browser": browser,
+        "device": device,
+    }
+
+
+class ValkeyTokenService:
+    def _refresh_key(self, token: str) -> str:
+        return valkey_key("refresh", hash_token(token))
+
+    def _session_key(self, session_id: str) -> str:
+        return valkey_key("session", session_id)
+
+    def issue_session(
+        self,
+        user: User,
+        ip_address: str | None = None,
+        user_agent: str | None = None,
+        auth_method: str = "password",
+        login_source: str = "site",
+        metadata: dict | None = None,
+    ) -> tuple[str, str]:
+        session_id = str(uuid.uuid4())
+        refresh_token = create_refresh_token()
+
+        self._store_session(
+            session_id=session_id,
+            refresh_token=refresh_token,
+            user=user,
+            ip_address=ip_address,
+            user_agent=user_agent,
+            auth_method=auth_method,
+            login_source=login_source,
+            metadata=metadata,
+        )
+
+        return session_id, refresh_token
+
+    def _store_session(
+        self,
+        session_id: str,
+        refresh_token: str,
+        user: User,
+        ip_address: str | None = None,
+        user_agent: str | None = None,
+        auth_method: str = "password",
+        login_source: str = "site",
+        metadata: dict | None = None,
+    ) -> None:
+        now = now_utc()
+        expires_at = now + timedelta(minutes=settings.REFRESH_TOKEN_EXPIRE_MINUTES)
+        device_info = parse_device(user_agent)
+
+        payload = {
+            "session_id": session_id,
+            "token_hash": hash_token(refresh_token),
+            "user_id": user.id,
+            "username": user.username,
+            "full_name": user.full_name,
+            "role": user.role.name if user.role else None,
+            "ip_address": ip_address,
+            "user_agent": user_agent,
+            "browser": device_info["browser"],
+            "device": device_info["device"],
+            "auth_method": auth_method,
+            "login_source": login_source,
+            "metadata": metadata or {},
+            "created_at": now.isoformat(),
+            "last_activity": now.isoformat(),
+            "expires_at": expires_at.isoformat(),
+        }
+
+        ttl = settings.REFRESH_TOKEN_EXPIRE_MINUTES * 60
+
+        valkey_client.setex(
+            self._session_key(session_id),
+            ttl,
+            json.dumps(payload, ensure_ascii=False),
+        )
+
+        valkey_client.setex(
+            self._refresh_key(refresh_token),
+            ttl,
+            session_id,
+        )
+
+    def get_session_by_refresh_token(self, refresh_token: str) -> dict | None:
+        session_id = valkey_client.get(self._refresh_key(refresh_token))
+        if not session_id:
+            return None
+
+        return self.get_session_by_id(session_id)
+
+    def get_session_by_id(self, session_id: str) -> dict | None:
+        raw = valkey_client.get(self._session_key(session_id))
+        if not raw:
+            return None
+
+        return json.loads(raw)
+    
+    def touch_session(self, session_id: str) -> None:
+        raw = valkey_client.get(self._session_key(session_id))
+        if not raw:
+            return
+
+        data = json.loads(raw)
+        data["last_activity"] = now_iso()
+
+        ttl = valkey_client.ttl(self._session_key(session_id))
+        if ttl > 0:
+            valkey_client.setex(
+                self._session_key(session_id),
+                ttl,
+                json.dumps(data, ensure_ascii=False),
+            )
+
+    def rotate_refresh_token(
+        self,
+        refresh_token: str,
+        user: User,
+        ip_address: str | None = None,
+        user_agent: str | None = None,
+        auth_method: str | None = None,
+        login_source: str | None = None,
+        metadata: dict | None = None,
+    ) -> tuple[str, str] | None:
+        session = self.get_session_by_refresh_token(refresh_token)
+        if not session:
+            return None
+
+        old_refresh_key = self._refresh_key(refresh_token)
+        valkey_client.delete(old_refresh_key)
+
+        session_id = session["session_id"]
+        new_refresh_token = create_refresh_token()
+
+        self._store_session(
+            session_id=session_id,
+            refresh_token=new_refresh_token,
+            user=user,
+            ip_address=ip_address,
+            user_agent=user_agent,
+            auth_method=auth_method or session.get("auth_method") or "password",
+            login_source=login_source or session.get("login_source") or "site",
+            metadata=metadata if metadata is not None else session.get("metadata") or {},
+        )
+
+        return session_id, new_refresh_token
+
+    def revoke_refresh_token(self, refresh_token: str) -> None:
+        session_id = valkey_client.get(self._refresh_key(refresh_token))
+        if not session_id:
+            return
+
+        session = self.get_session_by_id(session_id)
+
+        valkey_client.delete(self._refresh_key(refresh_token))
+        valkey_client.delete(self._session_key(session_id))
+
+        if session and session.get("token_hash"):
+            valkey_client.delete(
+                valkey_key("refresh", session["token_hash"])
+            )
+
+    def revoke_by_session_id(self, session_id: str) -> bool:
+        session = self.get_session_by_id(session_id)
+        if not session:
+            return False
+
+        token_hash = session.get("token_hash")
+
+        valkey_client.delete(self._session_key(session_id))
+
+        if token_hash:
+            valkey_client.delete(
+                valkey_key("refresh", token_hash)
+            )
+
+        return True
+    
+    def revoke_all_user_sessions(self, user_id: int) -> int:
+        deleted_count = 0
+
+        for session in self.list_sessions():
+            if int(session.get("user_id", 0)) != int(user_id):
+                continue
+
+            session_id = session.get("session_id")
+            if session_id and self.revoke_by_session_id(session_id):
+                deleted_count += 1
+
+        return deleted_count
+
+    def list_sessions(self) -> list[dict]:
+        result = []
+
+        for key in valkey_client.scan_iter(
+            f"{settings.VALKEY_PREFIX}:session:*"
+        ):
+            raw = valkey_client.get(key)
+            if not raw:
+                continue
+
+            item = json.loads(raw)
+            item.setdefault("auth_method", "password")
+            item.setdefault("login_source", "site")
+            item.setdefault("metadata", {})
+            result.append(item)
+
+        return sorted(result, key=lambda item: item.get("created_at", ""), reverse=True)

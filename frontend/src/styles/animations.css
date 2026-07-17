@@ -1,0 +1,664 @@
+/* Slime concept-art motion layer */
+@keyframes slime-splash {
+    0% {
+        opacity: 0.62;
+        transform: translate(-50%, -50%) scale(0.08) rotate(0deg);
+        border-radius: 58% 42% 46% 54% / 48% 60% 40% 52%;
+        filter: blur(0);
+    }
+
+    38% {
+        opacity: 0.42;
+        transform: translate(-50%, -50%) scale(1.15, 0.78) rotate(12deg);
+        border-radius: 36% 64% 58% 42% / 62% 38% 56% 44%;
+    }
+
+    72% {
+        opacity: 0.2;
+        transform: translate(-50%, -50%) scale(2.18, 1.35) rotate(-9deg);
+        border-radius: 64% 36% 42% 58% / 38% 62% 44% 56%;
+        filter: blur(1px);
+    }
+
+    100% {
+        opacity: 0;
+        transform: translate(-50%, -50%) scale(3.12, 2.22) rotate(0deg);
+        border-radius: 50% 50% 48% 52% / 46% 54% 50% 50%;
+        filter: blur(3px);
+    }
+}
+
+@keyframes slime-water-wave {
+    0% {
+        background-position: 0% 50%;
+    }
+
+    50% {
+        background-position: 100% 50%;
+    }
+
+    100% {
+        background-position: 0% 50%;
+    }
+}
+
+@keyframes slime-route-wave {
+    0% {
+        opacity: 0;
+        transform: translateY(14px) scale(0.992);
+        clip-path: ellipse(24% 0% at 50% 0%);
+        filter: blur(6px);
+    }
+
+    58% {
+        opacity: 1;
+        clip-path: ellipse(120% 92% at 50% 26%);
+        filter: blur(0);
+    }
+
+    100% {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+        clip-path: ellipse(160% 160% at 50% 50%);
+        filter: blur(0);
+    }
+}
+
+@keyframes slime-modal-backdrop-in {
+    from {
+        opacity: 0;
+        backdrop-filter: blur(0);
+    }
+
+    to {
+        opacity: 1;
+        backdrop-filter: blur(3px);
+    }
+}
+
+@keyframes slime-modal-in {
+    0% {
+        opacity: 0;
+        transform: translateY(18px) scale(0.965);
+        border-radius: 34px 18px 30px 18px;
+    }
+
+    62% {
+        transform: translateY(-3px) scale(1.006);
+        border-radius: 18px 34px 18px 30px;
+    }
+
+    100% {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+        border-radius: var(--radius-modal);
+    }
+}
+
+@keyframes slime-logo-morph {
+    0%, 100% {
+        border-radius: 54% 46% 52% 48% / 48% 56% 44% 52%;
+        transform: translateY(0) rotate(0deg) scale(1);
+    }
+
+    33% {
+        border-radius: 42% 58% 36% 64% / 58% 42% 58% 42%;
+        transform: translateY(-1px) rotate(7deg) scale(1.04);
+    }
+
+    66% {
+        border-radius: 63% 37% 58% 42% / 38% 62% 40% 60%;
+        transform: translateY(1px) rotate(-6deg) scale(0.98);
+    }
+}
+
+@keyframes slime-logo-shine {
+    from {
+        transform: translateX(-140%) rotate(18deg);
+    }
+
+    to {
+        transform: translateX(180%) rotate(18deg);
+    }
+}
+
+@keyframes navbar-open-bounce {
+    0% {
+        transform: translateX(-10px) scaleX(0.985);
+    }
+
+    62% {
+        transform: translateX(3px) scaleX(1.018);
+    }
+
+    100% {
+        transform: translateX(0) scaleX(1);
+    }
+}
+
+@keyframes navbar-close-bounce {
+    0% {
+        transform: translateX(0) scaleX(1);
+    }
+
+    55% {
+        transform: translateX(-4px) scaleX(0.965);
+    }
+
+    100% {
+        transform: translateX(0) scaleX(1);
+    }
+}
+
+@keyframes custom-select-in {
+    from {
+        opacity: 0;
+        transform: translateY(-8px) scaleY(0.96);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0) scaleY(1);
+    }
+}
+
+.slime-interactive,
+.btn,
+.sidebar-toggle,
+.sidebar-module-toggle,
+.sidebar-link,
+.notification-button,
+.notification-close,
+.notification-mark-all,
+.tab-button,
+.accent-option,
+.custom-select-trigger,
+.custom-select-option,
+.role-flag-group-toggle {
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+}
+
+.slime-interactive::after,
+.btn::after,
+.sidebar-toggle::after,
+.sidebar-module-toggle::after,
+.sidebar-link::after,
+.notification-button::after,
+.notification-close::after,
+.notification-mark-all::after,
+.tab-button::after,
+.accent-option::after,
+.custom-select-trigger::after,
+.custom-select-option::after,
+.role-flag-group-toggle::after {
+    content: "";
+    position: absolute;
+    left: var(--splash-x, 50%);
+    top: var(--splash-y, 50%);
+    width: 120px;
+    height: 120px;
+    border-radius: 44% 56% 60% 40% / 52% 46% 54% 48%;
+    background: radial-gradient(circle, rgba(255,255,255,0.62) 0%, color-mix(in srgb, var(--accent) 45%, transparent) 48%, transparent 72%);
+    opacity: 0;
+    pointer-events: none;
+    transform: translate(-50%, -50%) scale(0);
+    z-index: 0;
+}
+
+.slime-interactive.is-splashing::after,
+.btn.is-splashing::after,
+.sidebar-toggle:active::after,
+.sidebar-module-toggle:active::after,
+.sidebar-link:active::after,
+.notification-button:active::after,
+.notification-close:active::after,
+.notification-mark-all:active::after,
+.tab-button:active::after,
+.accent-option:active::after,
+.custom-select-trigger:active::after,
+.custom-select-option:active::after,
+.role-flag-group-toggle:active::after {
+    animation: slime-splash 0.54s ease-out;
+}
+
+.btn:hover,
+.sidebar-toggle:hover,
+.sidebar-module-toggle:hover,
+.sidebar-link:hover,
+.notification-button:hover,
+.notification-close:hover,
+.notification-mark-all:hover,
+.tab-button:hover,
+.custom-select-trigger:hover,
+.custom-select-option:hover,
+.role-flag-group-toggle:hover {
+    background-image:
+        linear-gradient(115deg, transparent 0%, color-mix(in srgb, var(--accent) 16%, transparent) 38%, transparent 72%);
+    background-size: 220% 220%;
+    animation: slime-water-wave 1.9s ease-in-out infinite;
+}
+
+.route-wave-frame {
+    min-height: 0;
+    display: contents;
+}
+
+.route-wave-frame > * {
+    animation: slime-route-wave 0.42s cubic-bezier(.2,.8,.2,1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        scroll-behavior: auto !important;
+        transition-duration: 0.01ms !important;
+    }
+}
+
+/* Extra slime motion: exit states, dripping overlay and gelatin UI wobble. */
+@keyframes slime-panel-in {
+    0% {
+        opacity: 0;
+        transform: translateY(-10px) scale(0.96, 0.88);
+        clip-path: ellipse(42% 0% at 80% 0%);
+        filter: blur(5px);
+    }
+    58% {
+        opacity: 1;
+        transform: translateY(2px) scale(1.018, 0.992);
+        clip-path: ellipse(120% 106% at 76% 8%);
+        filter: blur(0);
+    }
+    100% {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+        clip-path: ellipse(160% 160% at 50% 50%);
+        filter: blur(0);
+    }
+}
+
+@keyframes slime-panel-out {
+    0% {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+        clip-path: ellipse(160% 160% at 50% 50%);
+        filter: blur(0);
+    }
+    42% {
+        opacity: 0.86;
+        transform: translateY(7px) scale(1.028, 0.92);
+        clip-path: ellipse(104% 84% at 74% 18%);
+    }
+    100% {
+        opacity: 0;
+        transform: translateY(-8px) scale(0.92, 0.72);
+        clip-path: ellipse(22% 0% at 84% 0%);
+        filter: blur(6px);
+    }
+}
+
+@keyframes slime-control-hover {
+    0%, 100% {
+        transform: translateY(0) scale(1);
+        border-radius: var(--radius-sm);
+    }
+    35% {
+        transform: translateY(-1px) scale(1.018, 0.982);
+        border-radius: 14px 10px 16px 9px;
+    }
+    70% {
+        transform: translateY(0) scale(0.994, 1.012);
+        border-radius: 10px 15px 9px 16px;
+    }
+}
+
+@keyframes slime-border-flow {
+    to {
+        background-position: 220% 50%;
+    }
+}
+
+@keyframes slime-developer-border-wave {
+    0%, 100% {
+        border-radius: 32px 22px 36px 24px / 24px 38px 22px 36px;
+        transform: rotate(0deg) scale(1);
+        background-position: 0% 50%;
+    }
+    33% {
+        border-radius: 22px 38px 24px 34px / 34px 22px 38px 24px;
+        transform: rotate(0.45deg) scale(1.006);
+        background-position: 60% 50%;
+    }
+    66% {
+        border-radius: 38px 20px 34px 22px / 22px 34px 24px 38px;
+        transform: rotate(-0.45deg) scale(0.998);
+        background-position: 100% 50%;
+    }
+}
+
+@keyframes slime-modal-out {
+    0% {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+        filter: blur(0);
+    }
+    100% {
+        opacity: 0;
+        transform: translateY(18px) scale(0.955, 0.9);
+        filter: blur(6px);
+    }
+}
+
+@keyframes slime-backdrop-out {
+    from {
+        opacity: 1;
+        backdrop-filter: blur(3px);
+    }
+    to {
+        opacity: 0;
+        backdrop-filter: blur(0);
+    }
+}
+
+@keyframes slime-screen-drip {
+    0% {
+        opacity: 0;
+        transform: translateY(-32%) scaleY(0.58);
+        filter: blur(12px) saturate(1.2);
+    }
+    16% {
+        opacity: 0.72;
+        transform: translateY(-6%) scaleY(1.08);
+        filter: blur(4px) saturate(1.4);
+    }
+    70% {
+        opacity: 0.58;
+        transform: translateY(14%) scaleY(1.26);
+    }
+    100% {
+        opacity: 0;
+        transform: translateY(72%) scaleY(1.65);
+        filter: blur(18px) saturate(1.05);
+    }
+}
+
+@keyframes slime-ui-melt {
+    0%, 100% {
+        transform: translateY(0) skewX(0deg) scale(1);
+        filter: saturate(1);
+    }
+    35% {
+        transform: translateY(3px) skewX(-0.55deg) scale(1.002, 0.998);
+        filter: saturate(1.12);
+    }
+    70% {
+        transform: translateY(-1px) skewX(0.45deg) scale(0.999, 1.002);
+        filter: saturate(1.2);
+    }
+}
+
+@keyframes slime-element-wobble {
+    0%, 100% {
+        border-radius: inherit;
+        transform: translateY(0) scale(1);
+    }
+    45% {
+        border-radius: 22px 12px 24px 14px / 14px 24px 12px 22px;
+        transform: translateY(2px) scale(1.008, 0.992);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html.slime-meltdown-active::before,
+    html.slime-meltdown-active::after {
+        display: none !important;
+    }
+}
+
+/* slime49: softer universal modal motion and non-angular logo meltdown. */
+@keyframes slime-modal-backdrop-in {
+    0% {
+        opacity: 0;
+        backdrop-filter: blur(0);
+    }
+    100% {
+        opacity: 1;
+        backdrop-filter: blur(7px) saturate(1.12);
+    }
+}
+
+@keyframes slime-modal-in {
+    0% {
+        opacity: 0;
+        transform: translateY(20px) scale(0.94, 0.86);
+        border-radius: 44px 22px 38px 20px / 20px 42px 22px 40px;
+        filter: blur(8px) saturate(1.15);
+    }
+    48% {
+        opacity: 1;
+        transform: translateY(-4px) scale(1.018, 0.982);
+        border-radius: 22px 46px 18px 40px / 38px 18px 44px 22px;
+        filter: blur(0) saturate(1.08);
+    }
+    74% {
+        transform: translateY(2px) scale(0.992, 1.01);
+        border-radius: 38px 24px 44px 18px / 18px 38px 22px 42px;
+    }
+    100% {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+        border-radius: var(--radius-modal);
+        filter: blur(0) saturate(1);
+    }
+}
+
+@keyframes slime-modal-out {
+    0% {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+        filter: blur(0) saturate(1);
+    }
+    42% {
+        opacity: 0.78;
+        transform: translateY(8px) scale(1.025, 0.915);
+        border-radius: 42px 18px 46px 22px / 18px 44px 20px 42px;
+        filter: blur(1px) saturate(1.12);
+    }
+    100% {
+        opacity: 0;
+        transform: translateY(28px) scale(0.9, 0.72);
+        border-radius: 52px 18px 48px 20px / 14px 54px 18px 50px;
+        filter: blur(10px) saturate(1.18);
+    }
+}
+
+@keyframes slime-backdrop-out {
+    0% {
+        opacity: 1;
+        backdrop-filter: blur(7px) saturate(1.12);
+    }
+    100% {
+        opacity: 0;
+        backdrop-filter: blur(0) saturate(1);
+    }
+}
+
+@keyframes slime-modal-surface-drift {
+    0%, 100% {
+        transform: translate3d(-2%, -1%, 0) scale(1);
+        opacity: 0.44;
+        border-radius: 44% 56% 54% 46% / 42% 52% 48% 58%;
+    }
+    38% {
+        transform: translate3d(4%, 2%, 0) scale(1.08, 0.94);
+        opacity: 0.62;
+        border-radius: 60% 40% 42% 58% / 54% 42% 58% 46%;
+    }
+    72% {
+        transform: translate3d(-3%, 4%, 0) scale(0.96, 1.08);
+        opacity: 0.5;
+        border-radius: 36% 64% 58% 42% / 48% 62% 38% 52%;
+    }
+}
+
+@keyframes slime-screen-gel-flow {
+    0% {
+        opacity: 0;
+        transform: translate3d(-4%, -38%, 0) scale(0.74, 0.42) rotate(-3deg);
+        border-radius: 50% 50% 48% 52% / 56% 44% 58% 42%;
+        filter: blur(30px) saturate(1.1);
+    }
+    16% {
+        opacity: 0.72;
+        transform: translate3d(0, -16%, 0) scale(0.98, 0.92) rotate(1deg);
+        border-radius: 42% 58% 54% 46% / 46% 60% 40% 54%;
+        filter: blur(20px) saturate(1.35);
+    }
+    44% {
+        opacity: 0.68;
+        transform: translate3d(3%, 0, 0) scale(1.08, 1.08) rotate(-1.5deg);
+        border-radius: 60% 40% 42% 58% / 58% 42% 62% 38%;
+        filter: blur(24px) saturate(1.48);
+    }
+    72% {
+        opacity: 0.44;
+        transform: translate3d(-2%, 24%, 0) scale(1.14, 1.34) rotate(1.2deg);
+        border-radius: 38% 62% 64% 36% / 42% 58% 40% 60%;
+        filter: blur(32px) saturate(1.28);
+    }
+    100% {
+        opacity: 0;
+        transform: translate3d(2%, 52%, 0) scale(1.28, 1.74) rotate(0deg);
+        border-radius: 58% 42% 52% 48% / 48% 62% 38% 52%;
+        filter: blur(48px) saturate(1.05);
+    }
+}
+
+@keyframes slime-screen-blob-fall {
+    0% {
+        opacity: 0;
+        transform: translate3d(2%, -34%, 0) scale(0.86, 0.48);
+        filter: blur(18px) saturate(1.1);
+    }
+    18% {
+        opacity: 0.58;
+        transform: translate3d(-2%, -8%, 0) scale(1, 0.95);
+        filter: blur(14px) saturate(1.35);
+    }
+    56% {
+        opacity: 0.48;
+        transform: translate3d(3%, 22%, 0) scale(1.05, 1.24);
+    }
+    100% {
+        opacity: 0;
+        transform: translate3d(-2%, 66%, 0) scale(1.18, 1.62);
+        filter: blur(34px) saturate(1.05);
+    }
+}
+
+@keyframes slime-page-slush {
+    0%, 100% {
+        transform: translate3d(0, 0, 0) skewX(0deg) scale(1);
+        filter: saturate(1);
+    }
+    28% {
+        transform: translate3d(-2px, 4px, 0) skewX(-0.45deg) scale(1.004, 0.996);
+        filter: saturate(1.18);
+    }
+    58% {
+        transform: translate3d(3px, 7px, 0) skewX(0.35deg) scale(0.996, 1.006);
+        filter: saturate(1.28);
+    }
+    82% {
+        transform: translate3d(-1px, 2px, 0) skewX(-0.18deg) scale(1.002, 0.998);
+        filter: saturate(1.12);
+    }
+}
+
+@keyframes slime-element-liquefy {
+    0%, 100% {
+        transform: translateY(0) scale(1);
+        border-radius: inherit;
+        filter: saturate(1);
+    }
+    36% {
+        transform: translateY(2px) scale(1.012, 0.986);
+        border-radius: 22px 12px 26px 14px / 12px 24px 14px 26px;
+        filter: saturate(1.18);
+    }
+    70% {
+        transform: translateY(-1px) scale(0.992, 1.01);
+        border-radius: 14px 26px 12px 24px / 24px 12px 26px 14px;
+        filter: saturate(1.1);
+    }
+}
+
+/* slime51: stable modal surface, only the external shell/border moves. */
+@keyframes slime-modal-shell-in {
+    0% {
+        opacity: 0;
+        transform: translateY(18px) scale(0.96);
+        filter: blur(8px) saturate(1.08);
+    }
+    58% {
+        opacity: 1;
+        transform: translateY(-3px) scale(1.01);
+        filter: blur(0) saturate(1.04);
+    }
+    100% {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+        filter: blur(0) saturate(1);
+    }
+}
+
+@keyframes slime-modal-shell-out {
+    0% {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+        filter: blur(0) saturate(1);
+    }
+    100% {
+        opacity: 0;
+        transform: translateY(22px) scale(0.96);
+        filter: blur(8px) saturate(1.06);
+    }
+}
+
+@keyframes slime-modal-border-flow {
+    0%, 100% {
+        background-position: 0% 50%;
+        border-radius: 26px 42px 30px 38px / 36px 28px 42px 30px;
+    }
+    35% {
+        background-position: 62% 42%;
+        border-radius: 42px 28px 44px 24px / 28px 46px 26px 44px;
+    }
+    68% {
+        background-position: 100% 56%;
+        border-radius: 30px 44px 28px 46px / 44px 26px 48px 24px;
+    }
+}
+
+@keyframes slime-modal-outer-glow-flow {
+    0%, 100% {
+        transform: translate3d(-2%, -1%, 0) scale(1, 0.98);
+        opacity: 0.36;
+        border-radius: 34% 66% 54% 46% / 48% 38% 62% 52%;
+    }
+    42% {
+        transform: translate3d(2%, 1.5%, 0) scale(1.035, 0.965);
+        opacity: 0.5;
+        border-radius: 60% 40% 46% 54% / 42% 62% 38% 58%;
+    }
+    78% {
+        transform: translate3d(-1%, 2%, 0) scale(0.975, 1.025);
+        opacity: 0.44;
+        border-radius: 44% 56% 66% 34% / 58% 44% 56% 42%;
+    }
+}

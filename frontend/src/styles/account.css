@@ -1,0 +1,217 @@
+.account-profile-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+}
+
+.account-profile-grid > div {
+    display: grid;
+    gap: 6px;
+    padding: 16px;
+    border: 1px solid var(--border-light);
+    border-radius: var(--radius-lg);
+    background: var(--white-04);
+}
+
+.account-profile-grid span {
+    color: var(--text-on-dark-soft);
+    font-size: 13px;
+}
+
+.account-profile-grid b {
+    color: var(--text-on-dark);
+    overflow-wrap: anywhere;
+}
+
+.account-notification-settings {
+    display: grid;
+    gap: 14px;
+}
+
+.account-security-list {
+    display: grid;
+    gap: 14px;
+}
+
+.account-security-item {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 16px;
+    border: 1px solid var(--border-light);
+    border-radius: var(--radius-lg);
+    background: var(--white-04);
+}
+
+.account-security-item p {
+    margin: 6px 0 0;
+    color: var(--text-on-dark-soft);
+    font-size: 14px;
+}
+
+.account-security-actions {
+    min-width: 220px;
+    display: grid;
+    justify-items: stretch;
+}
+
+.two-factor-qr {
+    width: fit-content;
+    padding: 12px;
+    border-radius: 14px;
+    background: var(--white);
+    display: grid;
+    place-items: center;
+}
+
+.backup-code-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin: 16px 0;
+}
+
+.backup-code-list code {
+    padding: 10px;
+    border-radius: 10px;
+    background: var(--input-bg);
+    color: var(--text-on-dark);
+    font-weight: 800;
+    text-align: center;
+}
+
+.trusted-devices-list {
+    display: grid;
+    gap: 14px;
+}
+
+.trusted-device-item {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 16px;
+    border: 1px solid var(--border-light);
+    border-radius: var(--radius-lg);
+    background: var(--white-04);
+}
+
+.trusted-device-title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--text-on-dark);
+    font-weight: 800;
+}
+
+.trusted-device-meta {
+    margin-top: 6px;
+    color: var(--text-on-dark-soft);
+    font-size: 13px;
+}
+
+.trusted-device-agent {
+    max-width: 760px;
+    margin-top: 10px;
+    color: var(--text-on-dark-soft);
+    font-size: 12px;
+    overflow-wrap: anywhere;
+}
+
+.trusted-device-empty {
+    padding: var(--space-5);
+    border: 1px dashed var(--border-light);
+    border-radius: var(--radius-lg);
+    background: var(--white-04);
+    color: var(--text-on-dark-soft);
+    text-align: center;
+    font-size: 14px;
+}
+
+.login-shell {
+    min-height: 100vh;
+    display: grid;
+    place-items: center;
+    padding: 24px;
+}
+
+.login-card.login-card-single-method {
+    width: min(100%, 480px);
+    display: grid;
+    gap: 18px;
+}
+
+.login-page-title {
+    display: grid;
+    gap: 4px;
+    text-align: center;
+    color: var(--text-on-dark);
+}
+
+.login-page-title span {
+    color: var(--text-on-dark-soft);
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+}
+
+.login-page-title h1 {
+    margin: 0;
+    font-size: 34px;
+    letter-spacing: -0.04em;
+}
+
+.login-page-title p {
+    margin: 4px 0 0;
+    color: var(--text-on-dark-soft);
+}
+
+.login-method-card {
+    display: grid;
+    gap: 18px;
+    padding: 22px;
+    border: 1px solid var(--border-light);
+    border-radius: var(--radius-xl);
+    background: var(--white-04);
+}
+
+.login-method-head {
+    display: grid;
+    gap: 6px;
+}
+
+.login-method-head h2,
+.login-method-head p {
+    margin: 0;
+}
+
+.login-method-head p {
+    color: var(--text-on-dark-soft);
+    font-size: 14px;
+}
+
+.login-form-grid {
+    align-self: start;
+}
+
+@media (max-width: 760px) {
+    .account-profile-grid,
+    .backup-code-list {
+        grid-template-columns: 1fr;
+    }
+
+    .account-security-item,
+    .trusted-device-item {
+        flex-direction: column;
+    }
+
+    .account-security-actions {
+        width: 100%;
+        min-width: 0;
+    }
+
+    .login-shell {
+        padding: 14px;
+    }
+}

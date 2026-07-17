@@ -1,0 +1,214 @@
+.form-grid {
+    display: grid;
+    gap: var(--space-4);
+}
+
+.field {
+    display: grid;
+    gap: 8px;
+}
+
+.field label {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text-on-dark);
+}
+
+.input,
+.select,
+.textarea {
+    width: 100%;
+    min-height: var(--control-height);
+    padding: 10px 12px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-light);
+    background: var(--input-bg);
+    outline: none;
+    color: var(--text-on-dark);
+    transition: border-color var(--transition-fast), box-shadow var(--transition-fast), background var(--transition-fast);
+}
+
+.input::placeholder,
+.textarea::placeholder {
+    color: var(--text-placeholder);
+}
+
+.input:focus,
+.select:focus,
+.textarea:focus {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px var(--primary-focus);
+}
+
+.textarea {
+    resize: vertical;
+    min-height: 140px;
+}
+
+.checkbox-list {
+    display: grid;
+    gap: var(--space-3);
+    padding: var(--space-3);
+    border: 1px solid var(--border-light);
+    border-radius: var(--radius-md);
+    background: var(--surface-2);
+    max-height: 280px;
+    overflow: auto;
+}
+
+.checkbox-row {
+    display: flex;
+    gap: var(--space-3);
+    align-items: center;
+}
+
+.role-modal-left .field label,
+.role-modal-right .field label,
+.role-flags-title {
+    color: var(--text-on-dark);
+}
+
+.role-modal-left .input,
+.role-modal-left .textarea,
+.role-modal-right .input,
+.role-modal-right .select {
+    background: var(--input-bg);
+    color: var(--text-on-dark);
+    border-color: var(--white-08);
+}
+
+.role-modal-left .textarea::placeholder,
+.role-modal-left .input::placeholder {
+    color: var(--text-placeholder);
+}
+
+.user-modal-grid .field {
+    gap: 8px;
+}
+
+.user-modal-grid .input,
+.user-modal-grid .select {
+    min-height: 42px;
+}
+
+@media (max-width: 960px) {
+    .input,
+    .select,
+    .textarea {
+        font-size: 16px;
+    }
+
+    .form-grid {
+        gap: var(--space-3);
+    }
+}
+/* Shared form controls */
+.field-hint,
+.field-error {
+    display: block;
+    margin-top: 2px;
+    font-size: 12px;
+    line-height: 1.35;
+}
+
+.field-hint {
+    color: var(--text-on-dark-soft);
+}
+
+.field-error {
+    color: var(--danger);
+}
+
+.ui-text-control {
+    width: 100%;
+    min-height: var(--control-height);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    border: 1px solid var(--border-light);
+    border-radius: var(--radius-sm);
+    background: var(--input-bg);
+    color: var(--text-on-dark);
+    padding: 0 12px;
+    transition: border-color var(--transition-fast), box-shadow var(--transition-fast), background var(--transition-fast);
+}
+
+.ui-text-control:focus-within {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px var(--primary-focus);
+}
+
+.ui-text-control-icon {
+    display: grid;
+    place-items: center;
+    flex: 0 0 auto;
+    color: var(--text-on-dark-soft);
+}
+
+.ui-text-control-input {
+    width: 100%;
+    min-width: 0;
+    min-height: calc(var(--control-height) - 2px);
+    border: 0;
+    outline: 0;
+    padding: 10px 0;
+    background: transparent;
+    color: var(--text-on-dark);
+    font: inherit;
+}
+
+.ui-text-control-input::placeholder {
+    color: var(--text-placeholder);
+}
+
+.ui-text-control-input:disabled {
+    cursor: not-allowed;
+    opacity: 0.68;
+}
+
+.ui-text-control-textarea {
+    min-height: 94px;
+    resize: vertical;
+    line-height: 1.45;
+}
+
+.ui-search-control {
+    min-height: 42px;
+    border-radius: 14px;
+}
+
+.checkbox-row input[type="checkbox"] {
+    appearance: none;
+    -webkit-appearance: none;
+    position: relative;
+    flex: 0 0 44px;
+    width: 44px;
+    height: 24px;
+    border: 1px solid var(--border-light);
+    border-radius: 999px;
+    background: var(--white-12);
+    cursor: pointer;
+    transition: background 0.2s ease, border-color 0.2s ease;
+}
+
+.checkbox-row input[type="checkbox"]::before {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 3px;
+    width: 18px;
+    height: 18px;
+    border-radius: 999px;
+    background: var(--text-on-dark-soft);
+    transition: transform 0.2s ease, background 0.2s ease;
+}
+
+.checkbox-row input[type="checkbox"]:checked {
+    background: var(--primary-soft-24);
+    border-color: var(--primary);
+}
+
+.checkbox-row input[type="checkbox"]:checked::before {
+    transform: translateX(18px);
+    background: var(--primary);
+}

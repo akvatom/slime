@@ -1,0 +1,281 @@
+.role-page-tabs {
+    display: inline-flex;
+    gap: 6px;
+    padding: 5px;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background: var(--surface-2);
+}
+
+.role-page-tabs button {
+    border: 0;
+    border-radius: 10px;
+    padding: 10px 16px;
+    color: var(--text-muted);
+    background: transparent;
+    cursor: pointer;
+    font: inherit;
+    font-weight: 700;
+}
+
+.role-page-tabs button.active {
+    color: var(--text);
+    background: var(--surface);
+    box-shadow: var(--shadow-soft);
+}
+
+.role-self-badge {
+    margin-left: 8px;
+}
+
+.role-parent-note,
+.role-flags-empty {
+    padding: 14px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    color: var(--text-muted);
+    background: var(--surface-2);
+    line-height: 1.5;
+}
+
+.role-hierarchy-editor {
+    display: grid;
+    gap: 12px;
+}
+
+.role-hierarchy-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+}
+
+.role-hierarchy-toolbar > div:first-child {
+    display: grid;
+    gap: 4px;
+}
+
+.role-hierarchy-toolbar span,
+.role-hierarchy-help {
+    color: var(--text-muted);
+    font-size: 13px;
+}
+
+.role-hierarchy-toolbar-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.role-hierarchy-toolbar-actions .btn {
+    min-width: 42px;
+}
+
+.role-hierarchy-error {
+    padding: 11px 13px;
+    border: 1px solid color-mix(in srgb, var(--danger) 42%, transparent);
+    border-radius: 10px;
+    color: var(--danger-text);
+    background: var(--danger-soft);
+}
+
+.role-hierarchy-viewport {
+    --role-tree-line: color-mix(in srgb, var(--text-muted) 72%, var(--border));
+    --role-tree-level-gap: 76px;
+    --role-tree-sibling-gap: 28px;
+    position: relative;
+    min-height: 620px;
+    overflow: hidden;
+    overscroll-behavior: contain;
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    background-color: var(--surface-2);
+    background-image:
+        linear-gradient(rgba(148, 163, 184, 0.08) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(148, 163, 184, 0.08) 1px, transparent 1px);
+    background-size: 28px 28px;
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+}
+
+.role-hierarchy-viewport:active {
+    cursor: grabbing;
+}
+
+.role-hierarchy-world {
+    position: absolute;
+    inset: 0 auto auto 0;
+    transform-origin: 0 0;
+    min-width: max-content;
+    min-height: max-content;
+    padding: 0 72px 96px;
+    will-change: transform;
+}
+
+.role-hierarchy-connectors {
+    position: absolute;
+    inset: 0 auto auto 0;
+    z-index: 0;
+    overflow: visible;
+    pointer-events: none;
+}
+
+.role-hierarchy-connectors path {
+    fill: none;
+    stroke: var(--role-tree-line);
+    stroke-width: 2px;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
+}
+
+.role-hierarchy-tree {
+    position: relative;
+    z-index: 1;
+}
+
+.role-hierarchy-tree,
+.role-hierarchy-tree ul,
+.role-hierarchy-tree li {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.role-hierarchy-tree > ul,
+.role-hierarchy-tree li > ul {
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    gap: var(--role-tree-sibling-gap);
+}
+
+.role-hierarchy-tree li {
+    position: relative;
+    display: flex;
+    flex: 0 0 auto;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+}
+
+.role-hierarchy-tree li > ul {
+    margin-top: var(--role-tree-level-gap);
+}
+
+.role-hierarchy-node {
+    position: relative;
+    z-index: 1;
+    box-sizing: border-box;
+    width: 210px;
+    height: 112px;
+    display: grid;
+    align-content: center;
+    gap: 6px;
+    padding: 16px;
+    overflow: visible;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background: var(--surface);
+    box-shadow: var(--shadow-soft);
+    text-align: left;
+    transition: border-color 0.16s ease, box-shadow 0.16s ease, opacity 0.16s ease;
+}
+
+/* Точки совпадают с реальными SVG-координатами входа и выхода. */
+.role-hierarchy-node:not(.role-hierarchy-node-root)::before,
+.role-hierarchy-node-has-children::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    z-index: 2;
+    box-sizing: border-box;
+    width: 9px;
+    height: 9px;
+    border: 2px solid var(--surface-2);
+    border-radius: 50%;
+    background: var(--role-tree-line);
+    transform: translateX(-50%);
+    pointer-events: none;
+}
+
+.role-hierarchy-node:not(.role-hierarchy-node-root)::before {
+    top: -5px;
+}
+
+.role-hierarchy-node-has-children::after {
+    bottom: -5px;
+}
+
+.role-hierarchy-node-root {
+    border-color: var(--primary-soft-24);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 12%, transparent), var(--shadow-soft);
+}
+
+.role-hierarchy-node-draggable {
+    cursor: grab;
+}
+
+/* Карточка не смещается при hover, поэтому линия не отрывается от точки. */
+.role-hierarchy-node-draggable:hover {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 12%, transparent), var(--shadow-soft);
+}
+
+.role-hierarchy-node-dragging {
+    opacity: 0.45;
+}
+
+.role-hierarchy-node-drop-target {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 18%, transparent), var(--shadow-soft);
+}
+
+.role-hierarchy-node-title {
+    color: var(--text);
+    font-size: 16px;
+    font-weight: 800;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.role-hierarchy-node-meta {
+    color: var(--accent);
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.role-hierarchy-node-description {
+    color: var(--text-muted);
+    font-size: 12px;
+    line-height: 1.4;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.role-hierarchy-empty {
+    color: var(--text-muted);
+}
+
+@media (max-width: 760px) {
+    .role-page-tabs {
+        width: 100%;
+    }
+
+    .role-page-tabs button {
+        flex: 1;
+    }
+
+    .role-hierarchy-viewport {
+        min-height: 520px;
+    }
+}
