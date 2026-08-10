@@ -48,3 +48,4 @@ class CurrentUser(BaseModel):
     role: str | None = None
     role_parent_id: int | None = None
     flags: list[str] = Field(default_factory=list)
+    language: str = "ru"

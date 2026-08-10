@@ -41,4 +41,5 @@ class AuthService:
             "role": role_name,
             "role_parent_id": user.role.parent_id if user.role else None,
             "flags": flags,
+            "language": user.language or "ru",
         }

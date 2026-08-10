@@ -1,3 +1,5 @@
+import "./i18n";
+import "./i18n_extra";
 import { lazy } from "react";
 import { Activity, Bell, Gauge, KeyRound, RadioTower, Shield, UserCircle, Users } from "lucide-react";
 

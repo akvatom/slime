@@ -1,0 +1,38 @@
+.i18n-language-switcher {
+    position: fixed;
+    right: 18px;
+    bottom: 18px;
+    z-index: 1400;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background: color-mix(in srgb, var(--surface) 92%, transparent);
+    box-shadow: var(--shadow-md);
+    backdrop-filter: blur(14px);
+}
+
+.i18n-language-switcher .btn {
+    min-width: 42px;
+    min-height: 32px;
+    padding: 6px 10px;
+    border-radius: 10px;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+}
+
+.i18n-language-switcher .btn.is-active {
+    background: var(--accent);
+    color: var(--accent-contrast, var(--white));
+    border-color: color-mix(in srgb, var(--accent) 70%, transparent);
+}
+
+@media (max-width: 720px) {
+    .i18n-language-switcher {
+        right: 10px;
+        bottom: 10px;
+    }
+}

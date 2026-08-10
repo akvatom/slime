@@ -7,7 +7,12 @@ from app.core.db import get_db
 from app.core.permissions_cache import get_user_permissions
 from app.core.security import hash_password, verify_password
 from app.models.core.user import User
-from app.schemas.core.account import AccountPasswordChangeRequest, AccountSecurityRead
+from app.schemas.core.account import (
+    AccountPasswordChangeRequest,
+    AccountPreferencesRead,
+    AccountPreferencesUpdate,
+    AccountSecurityRead,
+)
 from app.services.core.two_factor_service import TwoFactorService
 
 router = APIRouter(prefix="/account", tags=["account"])
@@ -25,6 +30,36 @@ def get_account_security(
         "role": current_user.role.name if current_user.role else None,
         "flags": get_user_permissions(db, current_user),
     }
+
+
+@router.get("/preferences", response_model=AccountPreferencesRead)
+def get_account_preferences(
+    current_user: User = Depends(get_current_user),
+):
+    return {"language": current_user.language or "ru"}
+
+
+@router.put("/preferences", response_model=AccountPreferencesRead)
+def update_account_preferences(
+    data: AccountPreferencesUpdate,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    old_language = current_user.language or "ru"
+    current_user.language = data.language
+    db.commit()
+    db.refresh(current_user)
+
+    if old_language != data.language:
+        audit_event(
+            action="ACCOUNT_LANGUAGE_CHANGED",
+            entity_type="user",
+            entity_id=current_user.id,
+            entity_name=current_user.username,
+            metadata={"from": old_language, "to": data.language},
+        )
+
+    return {"language": current_user.language}
 
 
 @router.post("/password")
