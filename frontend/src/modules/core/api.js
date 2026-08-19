@@ -50,6 +50,45 @@ export async function logoutRequest(refreshToken) {
 
     return result;
 }
+export async function startQrLoginRequest() {
+    return apiRequest("/auth/qr/start", {
+        method: "POST",
+    });
+}
+export async function getQrLoginStatusRequest(code) {
+    return apiRequest(`/auth/qr/status/${encodeURIComponent(code)}`, {
+        method: "GET",
+    });
+}
+export async function authEmployeeWebAppTelegramRequest(initData, deviceToken = null, metadata = {}, geo = null) {
+    return apiRequest("/employee-webapp/auth/telegram", {
+        method: "POST",
+        body: JSON.stringify({
+            init_data: initData,
+            device_token: deviceToken || null,
+            metadata,
+            geo,
+        }),
+    });
+}
+export async function updateEmployeeWebAppLanguageRequest(language, token) {
+    return apiRequest("/employee-webapp/runtime/preferences", {
+        method: "PUT",
+        headers: {
+            Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ language }),
+    });
+}
+export async function approveEmployeeQrLoginRequest(code, token, metadata = {}, geo = null) {
+    return apiRequest("/employee-webapp/qr/approve", {
+        method: "POST",
+        headers: {
+            Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ code, metadata, geo }),
+    });
+}
 export function getMeRequest(options = {}) {
     return cachedRequest(
         "core.me",
@@ -242,6 +281,16 @@ export async function getLoadHeatmapRequest(days = 7) {
         method: "GET",
     });
 }
+export async function updateAccountPreferencesRequest(payload) {
+    const result = await apiRequest("/account/preferences", {
+        method: "PUT",
+        body: JSON.stringify(payload),
+    });
+
+    clearCacheKey("core.me");
+    return result;
+}
+
 export async function getAccountSecurityRequest() {
     return apiRequest("/account/security", {
         method: "GET",
@@ -251,6 +300,65 @@ export async function changeAccountPasswordRequest(payload) {
     return apiRequest("/account/password", {
         method: "POST",
         body: JSON.stringify(payload),
+    });
+}
+export async function getTelegramLinkStatusRequest() {
+    return apiRequest("/account/telegram/status", {
+        method: "GET",
+    });
+}
+export async function startTelegramLinkRequest(phoneNumber) {
+    return apiRequest("/account/telegram/link/start", {
+        method: "POST",
+        body: JSON.stringify({
+            phone_number: phoneNumber,
+        }),
+    });
+}
+export async function cancelTelegramLinkRequest() {
+    return apiRequest("/account/telegram/link/cancel", {
+        method: "POST",
+    });
+}
+export async function unlinkTelegramAccountRequest() {
+    return apiRequest("/account/telegram/link/unlink", {
+        method: "POST",
+    });
+}
+export async function unlinkTelegramWebAppDeviceRequest() {
+    return apiRequest("/account/telegram/device/unlink", {
+        method: "POST",
+    });
+}
+export async function getTelegramBotSettingsRequest() {
+    return apiRequest("/telegram/bot/settings", {
+        method: "GET",
+    });
+}
+export async function updateTelegramBotSettingsRequest(payload) {
+    return apiRequest("/telegram/bot/settings", {
+        method: "PUT",
+        body: JSON.stringify(payload),
+    });
+}
+export async function testTelegramBotRequest() {
+    return apiRequest("/telegram/bot/test", {
+        method: "POST",
+    });
+}
+export async function setTelegramWebhookRequest() {
+    return apiRequest("/telegram/bot/set-webhook", {
+        method: "POST",
+    });
+}
+export async function regenerateTelegramWebhookCredentialsRequest() {
+    return apiRequest("/telegram/bot/regenerate-webhook-credentials", {
+        method: "POST",
+    });
+}
+export async function deleteTelegramWebhookRequest() {
+    return apiRequest("/telegram/bot/delete-webhook", {
+        method: "POST",
     });
 }
 export async function getTwoFactorStatusRequest() {
@@ -361,3 +469,83 @@ export async function deleteCredentialRequest(key) {
         method: "DELETE",
     });
 }
+export async function getEmployeeWebAppRegistryRequest() {
+    return apiRequest("/employee-webapp/registry", {
+        method: "GET",
+    });
+}
+export async function getEmployeeWebAppLayoutsRequest() {
+    return apiRequest("/employee-webapp/layouts", {
+        method: "GET",
+    });
+}
+export async function getEmployeeWebAppLayoutRequest(roleId) {
+    return apiRequest(`/employee-webapp/layouts/${roleId}`, {
+        method: "GET",
+    });
+}
+export async function saveEmployeeWebAppLayoutRequest(roleId, layoutJson) {
+    return apiRequest(`/employee-webapp/layouts/${roleId}`, {
+        method: "PUT",
+        body: JSON.stringify({ layout_json: layoutJson }),
+    });
+}
+export async function createEmployeeWebAppCustomSectionRequest(payload) {
+    return apiRequest("/employee-webapp/custom-sections", {
+        method: "POST",
+        body: JSON.stringify(payload),
+    });
+}
+export async function updateEmployeeWebAppCustomSectionRequest(sectionId, payload) {
+    return apiRequest(`/employee-webapp/custom-sections/${sectionId}`, {
+        method: "PATCH",
+        body: JSON.stringify(payload),
+    });
+}
+export async function deleteEmployeeWebAppCustomSectionRequest(sectionId) {
+    return apiRequest(`/employee-webapp/custom-sections/${sectionId}`, {
+        method: "DELETE",
+    });
+}
+export async function getEmployeeWebAppRuntimeBootstrapRequest(roleId = null, preview = false, employeeToken = "") {
+    const query = roleId ? `?role_id=${roleId}` : "";
+    const path = preview
+        ? `/employee-webapp/runtime/preview${query}`
+        : `/employee-webapp/runtime/bootstrap${query}`;
+
+    return apiRequest(path, {
+        method: "GET",
+        headers: employeeToken ? { Authorization: `Bearer ${employeeToken}` } : {},
+    });
+}
+
+function getQrWsUrl(code) {
+    const configuredUrl = import.meta.env.VITE_API_URL || "/api/v1";
+    const encodedCode = encodeURIComponent(code);
+
+    if (typeof window === "undefined") {
+        return `/api/v1/auth/qr/ws/${encodedCode}`;
+    }
+
+    if (configuredUrl.startsWith("/")) {
+        const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+        const basePath = configuredUrl.replace(/\/$/, "");
+        return `${protocol}//${window.location.host}${basePath}/auth/qr/ws/${encodedCode}`;
+    }
+
+    const url = new URL(configuredUrl);
+    url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
+    url.pathname = `${url.pathname.replace(/\/$/, "")}/auth/qr/ws/${encodedCode}`;
+    url.search = "";
+    return url.toString();
+}
+
+export function createQrLoginSocket(code) {
+    return new WebSocket(getQrWsUrl(code));
+}
+
+export const getStorageProfilesRequest = () => apiRequest("/storage/profiles", { method: "GET" });
+export const createStorageProfileRequest = (payload) => apiRequest("/storage/profiles", { method: "POST", body: JSON.stringify(payload) });
+export const updateStorageProfileRequest = (id, payload) => apiRequest(`/storage/profiles/${id}`, { method: "PATCH", body: JSON.stringify(payload) });
+export const deleteStorageProfileRequest = (id) => apiRequest(`/storage/profiles/${id}`, { method: "DELETE" });
+export const testStorageProfileRequest = (id) => apiRequest(`/storage/profiles/${id}/test`, { method: "POST" });

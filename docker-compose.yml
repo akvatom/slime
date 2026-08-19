@@ -4,6 +4,8 @@ x-backend-common: &backend-common
   restart: unless-stopped
   env_file:
     - ${SLIME_ENV_FILE:-.env.example}
+  environment:
+    SLIME_ENABLED_MODULES: core
   depends_on:
     db:
       condition: service_healthy
@@ -34,7 +36,7 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
     ports:
-      - "${POSTGRES_EXPOSE_PORT:-5432}:5432"
+      - "127.0.0.1:${POSTGRES_EXPOSE_PORT:-5432}:5432"
     volumes:
       - slime_core_postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -48,7 +50,7 @@ services:
     container_name: slime_core_valkey
     restart: unless-stopped
     ports:
-      - "${VALKEY_EXPOSE_PORT:-6379}:6379"
+      - "127.0.0.1:${VALKEY_EXPOSE_PORT:-6379}:6379"
     volumes:
       - slime_core_valkey_data:/data
     command: valkey-server --appendonly yes
@@ -59,12 +61,12 @@ services:
       retries: 5
 
   clickhouse:
-    image: clickhouse/clickhouse-server:26.4.4.38
+    image: clickhouse/clickhouse-server:26.7.3.19
     container_name: slime_core_clickhouse
     restart: unless-stopped
     ports:
-      - "${CLICKHOUSE_HTTP_PORT:-8123}:8123"
-      - "${CLICKHOUSE_NATIVE_PORT:-9000}:9000"
+      - "127.0.0.1:${CLICKHOUSE_HTTP_PORT:-8123}:8123"
+      - "127.0.0.1:${CLICKHOUSE_NATIVE_PORT:-9000}:9000"
     environment:
       CLICKHOUSE_DB: ${CLICKHOUSE_DB:-slime_core}
       CLICKHOUSE_USER: ${CLICKHOUSE_USER:-slime}
@@ -100,11 +102,11 @@ services:
       dockerfile: Dockerfile.prod
       args:
         VITE_API_URL: ${VITE_API_URL:-/api/v1}
-        VITE_ENABLED_MODULES: ${VITE_ENABLED_MODULES:-core}
+        VITE_ENABLED_MODULES: core
         VITE_BRANDING_PRODUCT_NAME: ${VITE_BRANDING_PRODUCT_NAME:-Slime}
-        VITE_BRANDING_CORE_NAME: ${VITE_BRANDING_CORE_NAME:-Slime Core 1.0}
+        VITE_BRANDING_CORE_NAME: ${VITE_BRANDING_CORE_NAME:-Slime Core}
         VITE_BRANDING_SHOW_POWERED_BY: ${VITE_BRANDING_SHOW_POWERED_BY:-true}
-        VITE_BRANDING_POWERED_BY_TEXT: ${VITE_BRANDING_POWERED_BY_TEXT:-Based on Slime Core 1.0}
+        VITE_BRANDING_POWERED_BY_TEXT: ${VITE_BRANDING_POWERED_BY_TEXT:-Based on Slime Core}
         VITE_BRANDING_LOGIN_TITLE: ${VITE_BRANDING_LOGIN_TITLE:-Sign in}
         VITE_BRANDING_LOGIN_SUBTITLE: ${VITE_BRANDING_LOGIN_SUBTITLE:-Sign in with username, password and optional 2FA}
         VITE_BRANDING_NAVBAR_TITLE: ${VITE_BRANDING_NAVBAR_TITLE:-Slime}

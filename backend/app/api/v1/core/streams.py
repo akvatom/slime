@@ -27,7 +27,7 @@ STREAMS = [
         "group": settings.VALKEY_STREAM_NOTIFICATIONS_GROUP,
         "module": "core",
         "kind": "notifications",
-        "description": "Notification and alert delivery queue.",
+        "description": "Core notification and alert delivery queue.",
     },
 ]
 

@@ -5,6 +5,7 @@ import Field from "../../../shared/ui/Field";
 import Switch from "../../../shared/ui/Switch";
 import TextInput from "../../../shared/ui/TextInput";
 import { FloatingAlerts } from "../../../shared/ui/Toast";
+import ModalActions from "../../../shared/ui/ModalActions";
 
 function getFlagOwner(flag) {
     const key = flag.module || flag.source || "other";
@@ -248,7 +249,7 @@ export default function RoleModal({
                         onDismissError={() => setValidationError("")}
                     />
 
-                    <div className="modal-actions">
+                    <ModalActions>
                         <Button type="submit" disabled={loading}>
                             {loading
                                 ? (mode === "edit" ? "Сохранение..." : "Создание...")
@@ -258,7 +259,7 @@ export default function RoleModal({
                         <Button type="button" variant="secondary" onClick={onClose}>
                             Отмена
                         </Button>
-                    </div>
+                    </ModalActions>
                 </div>
             </form>
         </Modal>

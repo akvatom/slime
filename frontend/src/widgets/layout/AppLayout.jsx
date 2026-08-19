@@ -1,12 +1,13 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { Bell, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Github, Home, Instagram, Send, X } from "lucide-react";
 import { useAuth } from "../../app/auth";
+import { useI18n } from "../../app/i18n";
 import { branding } from "../../app/branding";
 import SlimeLogo from "../../shared/ui/SlimeLogo";
 import { triggerSlimeSplash } from "../../shared/ui/slimeSplash";
 import Button from "../../shared/ui/Button";
-import DeveloperCreditsCanvas from "../../shared/ui/DeveloperCreditsCanvas";
 import {
     getNotificationsCountRequest,
     getNotificationsRequest,
@@ -119,13 +120,20 @@ function playSlimePressSound() {
     }
 }
 
+function routeHasAccess(route, hasFlag) {
+    if (route.requiredFlag && !hasFlag(route.requiredFlag)) return false;
+    if (Array.isArray(route.requiredAllFlags) && route.requiredAllFlags.length
+        && !route.requiredAllFlags.every((flag) => hasFlag(flag))) return false;
+    if (Array.isArray(route.requiredAnyFlags) && route.requiredAnyFlags.length) {
+        return route.requiredAnyFlags.some((flag) => hasFlag(flag));
+    }
+    return true;
+}
+
 function getVisibleModules(modules, hasFlag) {
     return modules
         .map((module) => {
-            const visibleRoutes = (module.routes || []).filter((route) => {
-                if (!route.requiredFlag) return true;
-                return hasFlag(route.requiredFlag);
-            });
+            const visibleRoutes = (module.routes || []).filter((route) => !route.navHidden && routeHasAccess(route, hasFlag));
 
             return {
                 ...module,
@@ -135,13 +143,77 @@ function getVisibleModules(modules, hasFlag) {
         .filter((module) => module.visibleRoutes.length > 0);
 }
 
+function CollapsedModuleMenu({ menu, menuRef, onClose }) {
+    if (!menu?.module?.visibleRoutes?.length || !menu.anchorRect) return null;
+
+    const viewportPadding = 10;
+    const gap = 8;
+    const rowHeight = 42;
+    const availableHeight = Math.max(rowHeight, window.innerHeight - (viewportPadding * 2));
+    const menuGap = 4;
+    const maxRows = Math.max(1, Math.floor((availableHeight - 16 + menuGap) / (rowHeight + menuGap)));
+    const rows = Math.min(menu.module.visibleRoutes.length, maxRows);
+    const columns = Math.max(1, Math.ceil(menu.module.visibleRoutes.length / rows));
+    const desiredWidth = (columns * 220) + 16 + ((columns - 1) * menuGap);
+    const width = Math.min(desiredWidth, Math.max(120, window.innerWidth - (viewportPadding * 2)));
+    const height = Math.min((rows * rowHeight) + 16 + ((rows - 1) * menuGap), availableHeight);
+    const columnWidth = Math.max(0, (width - 16 - ((columns - 1) * menuGap)) / columns);
+
+    let left = menu.anchorRect.right + gap;
+    if (left + width > window.innerWidth - viewportPadding) {
+        left = menu.anchorRect.left - width - gap;
+    }
+    left = Math.max(viewportPadding, Math.min(left, window.innerWidth - width - viewportPadding));
+    const top = Math.max(
+        viewportPadding,
+        Math.min(menu.anchorRect.top, window.innerHeight - height - viewportPadding),
+    );
+
+    return createPortal(
+        <div
+            ref={menuRef}
+            className="sidebar-collapsed-menu"
+            style={{
+                left,
+                top,
+                width,
+                gridTemplateRows: `repeat(${rows}, ${rowHeight}px)`,
+                gridAutoColumns: `${columnWidth}px`,
+            }}
+            role="menu"
+            aria-label={menu.module.title}
+        >
+            {menu.module.visibleRoutes.map((route) => {
+                const RouteIcon = route.icon;
+                return (
+                    <NavLink
+                        key={route.key}
+                        to={route.path}
+                        role="menuitem"
+                        title={`${menu.module.title} / ${route.navLabel}`}
+                        onPointerDown={triggerSlimeSplash}
+                        onClick={onClose}
+                        className={({ isActive }) => `sidebar-collapsed-menu-item slime-interactive ${isActive ? "active" : ""}`}
+                    >
+                        <span className="sidebar-icon">{RouteIcon ? <RouteIcon size={17} /> : null}</span>
+                        <span>{route.navLabel}</span>
+                    </NavLink>
+                );
+            })}
+        </div>,
+        document.body,
+    );
+}
+
+
 function Clock() {
+    const { intlLocale } = useI18n();
     const [time, setTime] = useState("");
 
     useEffect(() => {
         function updateTime() {
             const now = new Date();
-            const formatted = now.toLocaleTimeString("ru-RU", {
+            const formatted = now.toLocaleTimeString(intlLocale, {
                 hour: "2-digit",
                 minute: "2-digit",
                 second: "2-digit",
@@ -154,7 +226,7 @@ function Clock() {
 
         const interval = setInterval(updateTime, 1000);
         return () => clearInterval(interval);
-    }, []);
+    }, [intlLocale]);
 
     return <div className="topbar-clock">{time}</div>;
 }
@@ -199,7 +271,9 @@ function DeveloperCoreModal({ closing = false, onClose }) {
                     </p>
 
                     <div className="developer-modal-author-card">
-                        <DeveloperCreditsCanvas />
+                        <span>Developer</span>
+                        <b>Omar Akhmetov</b>
+                        <small>@akvatom</small>
                     </div>
 
                     <div className="developer-social-links" aria-label="Ссылки разработчика">
@@ -224,10 +298,12 @@ function DeveloperCoreModal({ closing = false, onClose }) {
 
 export default function AppLayout({ children = null, modules = [] }) {
     const { user, logout, hasFlag } = useAuth();
+    const { intlLocale } = useI18n();
     const location = useLocation();
 
     const [isCollapsed, setIsCollapsed] = useState(false);
     const [collapsedGroups, setCollapsedGroups] = useState({});
+    const [collapsedModuleMenu, setCollapsedModuleMenu] = useState(null);
 
     const visibleModules = useMemo(() => getVisibleModules(modules, hasFlag), [modules, hasFlag]);
 
@@ -238,6 +314,7 @@ export default function AppLayout({ children = null, modules = [] }) {
         total: 0,
     });
     const notificationCountRef = useRef(notificationCount);
+    const collapsedModuleMenuRef = useRef(null);
     const notificationCloseTimerRef = useRef(null);
     const brandClickTimesRef = useRef([]);
     const brandLongPressTimerRef = useRef(null);
@@ -299,6 +376,54 @@ export default function AppLayout({ children = null, modules = [] }) {
     useEffect(() => {
         localStorage.setItem("sidebar_collapsed_groups", JSON.stringify(collapsedGroups));
     }, [collapsedGroups]);
+
+    useEffect(() => {
+        setCollapsedModuleMenu(null);
+    }, [location.pathname, isCollapsed]);
+
+    useEffect(() => {
+        if (!collapsedModuleMenu) return undefined;
+
+        function closeOnOutside(event) {
+            if (collapsedModuleMenuRef.current?.contains(event.target)) return;
+            if (event.target?.closest?.("[data-collapsed-module-trigger='true']")) return;
+            setCollapsedModuleMenu(null);
+        }
+
+        function closeMenu() {
+            setCollapsedModuleMenu(null);
+        }
+
+        function closeOnEscape(event) {
+            if (event.key === "Escape") closeMenu();
+        }
+
+        document.addEventListener("mousedown", closeOnOutside);
+        window.addEventListener("resize", closeMenu);
+        window.addEventListener("scroll", closeMenu, true);
+        window.addEventListener("keydown", closeOnEscape);
+        return () => {
+            document.removeEventListener("mousedown", closeOnOutside);
+            window.removeEventListener("resize", closeMenu);
+            window.removeEventListener("scroll", closeMenu, true);
+            window.removeEventListener("keydown", closeOnEscape);
+        };
+    }, [collapsedModuleMenu]);
+
+    function openCollapsedModuleMenu(module, element) {
+        const rect = element.getBoundingClientRect();
+        setCollapsedModuleMenu((current) => (current?.module?.key === module.key
+            ? null
+            : {
+                module,
+                anchorRect: {
+                    top: rect.top,
+                    left: rect.left,
+                    right: rect.right,
+                    bottom: rect.bottom,
+                },
+            }));
+    }
 
     function isModuleActive(module) {
         return module.visibleRoutes.some((route) => location.pathname === route.path);
@@ -556,7 +681,7 @@ export default function AppLayout({ children = null, modules = [] }) {
                         const moduleCollapsedIcon = module.collapsedIcon || module.icon;
                         const groupIsCollapsed = !!collapsedGroups[module.key];
 
-                        if (module.visibleRoutes.length === 1) {
+                        if (module.visibleRoutes.length === 1 && (!module.forceRouteGroup || isCollapsed)) {
                             const route = module.visibleRoutes[0];
                             const Icon = isCollapsed
                                 ? moduleCollapsedIcon
@@ -587,16 +712,21 @@ export default function AppLayout({ children = null, modules = [] }) {
                             const Icon = moduleCollapsedIcon || moduleIcon;
 
                             return (
-                                <div
+                                <button
                                     key={module.key}
-                                    className={`sidebar-link sidebar-link-with-icon sidebar-link-collapsed-group slime-interactive ${isModuleActive(module) ? "active" : ""}`}
+                                    type="button"
+                                    data-collapsed-module-trigger="true"
+                                    className={`sidebar-link sidebar-link-with-icon sidebar-link-collapsed-group sidebar-collapsed-group-button slime-interactive ${isModuleActive(module) ? "active" : ""}`}
                                     title={module.title}
+                                    aria-haspopup="menu"
+                                    aria-expanded={collapsedModuleMenu?.module?.key === module.key}
                                     onPointerDown={triggerSlimeSplash}
+                                    onClick={(event) => openCollapsedModuleMenu(module, event.currentTarget)}
                                 >
                                     <span className="sidebar-icon">
                                         {Icon ? <Icon size={18} /> : null}
                                     </span>
-                                </div>
+                                </button>
                             );
                         }
 
@@ -669,6 +799,12 @@ export default function AppLayout({ children = null, modules = [] }) {
                 )}
             </aside>
 
+            <CollapsedModuleMenu
+                menu={collapsedModuleMenu}
+                menuRef={collapsedModuleMenuRef}
+                onClose={() => setCollapsedModuleMenu(null)}
+            />
+
             <div className="content-shell">
                 <header className="topbar">
                     <div className="topbar-left">
@@ -736,7 +872,7 @@ export default function AppLayout({ children = null, modules = [] }) {
 
                                                     <div className="notification-item-meta">
                                                         <span>{item.module}</span>
-                                                        <span>{item.created_at}</span>
+                                                        <span>{item.created_at ? new Intl.DateTimeFormat(intlLocale, { dateStyle: "short", timeStyle: "short" }).format(new Date(item.created_at)) : ""}</span>
                                                     </div>
                                                 </button>
                                             ))}

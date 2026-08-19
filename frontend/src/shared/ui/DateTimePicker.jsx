@@ -49,6 +49,16 @@ function parseDateTime(value) {
     return date;
 }
 
+function formatDateOnlyValue(date) {
+    if (!date) return "";
+
+    return [
+        date.getFullYear(),
+        pad(date.getMonth() + 1),
+        pad(date.getDate()),
+    ].join("-");
+}
+
 function formatDateTimeValue(date) {
     if (!date) return "";
 
@@ -59,10 +69,11 @@ function formatDateTimeValue(date) {
     ].join("-") + `T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
-function formatDisplay(date) {
+function formatDisplay(date, dateOnly = false) {
     if (!date) return "";
 
-    return `${pad(date.getDate())}.${pad(date.getMonth() + 1)}.${date.getFullYear()} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+    const dateValue = `${pad(date.getDate())}.${pad(date.getMonth() + 1)}.${date.getFullYear()}`;
+    return dateOnly ? dateValue : `${dateValue} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
 function getCalendarDays(viewDate) {
@@ -112,6 +123,7 @@ export default function DateTimePicker({
     className = "",
     defaultTime = "00:00",
     menuPlacement = "top",
+    dateOnly = false,
 }) {
     const rootRef = useRef(null);
     const selectedDate = useMemo(() => parseDateTime(value), [value]);
@@ -154,7 +166,7 @@ export default function DateTimePicker({
     }, [open]);
 
     function commitDate(nextDate, shouldClose = false) {
-        onChange?.(formatDateTimeValue(nextDate));
+        onChange?.(dateOnly ? formatDateOnlyValue(nextDate) : formatDateTimeValue(nextDate));
 
         if (shouldClose) {
             setOpen(false);
@@ -225,7 +237,7 @@ export default function DateTimePicker({
         onChange?.("");
     }
 
-    const displayValue = formatDisplay(selectedDate);
+    const displayValue = formatDisplay(selectedDate, dateOnly);
 
     return (
         <div
@@ -328,32 +340,34 @@ export default function DateTimePicker({
                         })}
                     </div>
 
-                    <div className="datetime-picker-time-row">
-                        <div className="datetime-picker-time-label">
-                            <Clock size={15} />
-                            Время
-                        </div>
+                    {!dateOnly && (
+                        <div className="datetime-picker-time-row">
+                            <div className="datetime-picker-time-label">
+                                <Clock size={15} />
+                                Время
+                            </div>
 
-                        <div className="datetime-picker-time-controls">
-                            <input
-                                type="number"
-                                min="0"
-                                max="23"
-                                value={hour}
-                                onChange={changeHour}
-                                aria-label="Часы"
-                            />
-                            <span>:</span>
-                            <input
-                                type="number"
-                                min="0"
-                                max="59"
-                                value={minute}
-                                onChange={changeMinute}
-                                aria-label="Минуты"
-                            />
+                            <div className="datetime-picker-time-controls">
+                                <input
+                                    type="number"
+                                    min="0"
+                                    max="23"
+                                    value={hour}
+                                    onChange={changeHour}
+                                    aria-label="Часы"
+                                />
+                                <span>:</span>
+                                <input
+                                    type="number"
+                                    min="0"
+                                    max="59"
+                                    value={minute}
+                                    onChange={changeMinute}
+                                    aria-label="Минуты"
+                                />
+                            </div>
                         </div>
-                    </div>
+                    )}
 
                     <div className="datetime-picker-actions">
                         <button

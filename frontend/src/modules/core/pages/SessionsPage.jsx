@@ -13,6 +13,7 @@ import TableShell from "../../../shared/ui/TableShell";
 import TextInput from "../../../shared/ui/TextInput";
 import LoadingLogo from "../../../shared/ui/LoadingLogo";
 import { useAuth } from "../../../app/auth";
+import Badge from "../../../shared/ui/Badge";
 
 export default function SessionsPage() {
     const { hasFlag } = useAuth();
@@ -187,7 +188,7 @@ export default function SessionsPage() {
                                     <div className="session-card-line">Активность: {session.last_activity || "-"}</div>
                                     <div className="session-card-line">Истекает: {session.expires_at}</div>
                                     <div className="session-card-line">
-                                        <span className="badge">{session.login_source || "site"}</span> {session.auth_method || "password"}
+                                        <Badge>{session.login_source || "site"}</Badge> {session.auth_method || "password"}
                                     </div>
                                 </div>
 

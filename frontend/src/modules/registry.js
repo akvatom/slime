@@ -2,7 +2,7 @@ const MODULE_LOADERS = {
     core: () => import("./core/manifest"),
 };
 
-const DEFAULT_MODULE_KEYS = ["core"];
+const DEFAULT_MODULE_KEYS = Object.keys(MODULE_LOADERS);
 const REQUIRED_MODULE_KEYS = ["core"];
 
 let enabledModulesPromise = null;
@@ -18,13 +18,23 @@ function normalizeModuleKeys(raw) {
         .map((item) => item.trim())
         .filter(Boolean);
 
-    const unknown = selected.filter((key) => !MODULE_LOADERS[key]);
-    if (unknown.length) {
-        console.warn(`Unknown frontend modules ignored: ${unknown.join(",")}`);
-    }
+    const merged = [...REQUIRED_MODULE_KEYS, ...selected];
+    return [...new Set(merged)];
+}
 
-    return [...new Set([...REQUIRED_MODULE_KEYS, ...selected])]
-        .filter((key) => Boolean(MODULE_LOADERS[key]));
+function validateModuleDependencies(modules) {
+    const enabledKeys = new Set(modules.map((module) => module.key));
+
+    for (const module of modules) {
+        for (const dependency of module.dependencies || []) {
+            if (!enabledKeys.has(dependency)) {
+                throw new Error(
+                    `Frontend module "${module.key}" requires "${dependency}". `
+                    + `Enable the dependency or disable "${module.key}".`,
+                );
+            }
+        }
+    }
 }
 
 export function getConfiguredModuleKeys() {
@@ -41,11 +51,21 @@ export async function loadEnabledModules() {
     if (!enabledModulesPromise) {
         enabledModulesPromise = Promise.all(
             getConfiguredModuleKeys().map(async (key) => {
-                const loaded = await MODULE_LOADERS[key]();
+                const loader = MODULE_LOADERS[key];
+                if (!loader) {
+                    console.warn(
+                        `Unknown frontend module "${key}" in VITE_ENABLED_MODULES. `
+                        + `Available modules: ${DEFAULT_MODULE_KEYS.join(",")}`,
+                    );
+                    return null;
+                }
+                const loaded = await loader();
                 return loaded.default;
             }),
         ).then((modules) => {
-            enabledModulesCache = modules;
+            const enabledModules = modules.filter(Boolean);
+            validateModuleDependencies(enabledModules);
+            enabledModulesCache = enabledModules;
             return enabledModulesCache;
         });
     }

@@ -30,6 +30,10 @@ import {
 import LoadHeatmap from "../components/LoadHeatmap";
 import { getLoadHeatmapRequest } from "../api";
 import { format, parseISO } from "date-fns";
+import Tabs, { TabButton } from "../../../shared/ui/Tabs";
+import StatsGrid from "../../../shared/ui/StatsGrid";
+import StatCard, { StatLabel, StatValue } from "../../../shared/ui/StatCard";
+import Table, { TableActions } from "../../../shared/ui/Table";
 
 export default function RateLimitsPage() {
     const [activeTab, setActiveTab] = useState("counters");
@@ -181,31 +185,19 @@ export default function RateLimitsPage() {
                 </Button>
             }
         >
-            <div className="tabs">
-                <button
-                    type="button"
-                    className={`tab-button ${activeTab === "counters" ? "active" : ""}`}
-                    onClick={() => setActiveTab("counters")}
-                >
+            <Tabs>
+                <TabButton active={activeTab === "counters"} onClick={() => setActiveTab("counters")}>
                     Counters
-                </button>
+                </TabButton>
 
-                <button
-                    type="button"
-                    className={`tab-button ${activeTab === "whitelist" ? "active" : ""}`}
-                    onClick={() => setActiveTab("whitelist")}
-                >
+                <TabButton active={activeTab === "whitelist"} onClick={() => setActiveTab("whitelist")}>
                     Whitelist
-                </button>
+                </TabButton>
 
-                <button
-                    type="button"
-                    className={`tab-button ${activeTab === "metrics" ? "active" : ""}`}
-                    onClick={() => setActiveTab("metrics")}
-                >
+                <TabButton active={activeTab === "metrics"} onClick={() => setActiveTab("metrics")}>
                     Metrics
-                </button>
-            </div>
+                </TabButton>
+            </Tabs>
 
             <FloatingAlerts error={error} onDismissError={() => setError("")} />
 
@@ -225,7 +217,7 @@ export default function RateLimitsPage() {
                         {loading ? (
                             <LoadingLogo inline label="Загрузка rate limits" />
                         ) : (
-                            <table className="table">
+                            <Table>
                                 <thead>
                                     <tr>
                                         <th>Ключ</th>
@@ -252,7 +244,7 @@ export default function RateLimitsPage() {
                                         </tr>
                                     )}
                                 </tbody>
-                            </table>
+                            </Table>
                         )}
                     </TableShell>
                 </>
@@ -260,37 +252,25 @@ export default function RateLimitsPage() {
 
             {activeTab === "metrics" && (
                 <>
-                    <div className="stats-grid">
-                        <div className="stat-card">
-                            <div className="stat-label">Активные сессии</div>
-                            <div className="stat-value">{metrics?.active_sessions ?? 0}</div>
-                        </div>
-                    </div>
+                    <StatsGrid>
+                        <StatCard>
+                            <StatLabel>Активные сессии</StatLabel>
+                            <StatValue>{metrics?.active_sessions ?? 0}</StatValue>
+                        </StatCard>
+                    </StatsGrid>
                     <Card title="Период">
                         <div className="range-buttons">
-                            <button
-                                type="button"
-                                className={`tab-button ${metricsRange === 15 ? "active" : ""}`}
-                                onClick={() => handleMetricsRangeChange(15)}
-                            >
+                            <TabButton active={metricsRange === 15} onClick={() => handleMetricsRangeChange(15)}>
                                 15 минут
-                            </button>
+                            </TabButton>
 
-                            <button
-                                type="button"
-                                className={`tab-button ${metricsRange === 60 ? "active" : ""}`}
-                                onClick={() => handleMetricsRangeChange(60)}
-                            >
+                            <TabButton active={metricsRange === 60} onClick={() => handleMetricsRangeChange(60)}>
                                 1 час
-                            </button>
+                            </TabButton>
 
-                            <button
-                                type="button"
-                                className={`tab-button ${metricsRange === 1440 ? "active" : ""}`}
-                                onClick={() => handleMetricsRangeChange(1440)}
-                            >
+                            <TabButton active={metricsRange === 1440} onClick={() => handleMetricsRangeChange(1440)}>
                                 24 часа
-                            </button>
+                            </TabButton>
                         </div>
                     </Card>
 
@@ -406,7 +386,7 @@ export default function RateLimitsPage() {
                         {loading ? (
                             <LoadingLogo inline label="Загрузка rate limits" />
                         ) : (
-                            <table className="table">
+                            <Table>
                                 <thead>
                                     <tr>
                                         <th>ID</th>
@@ -426,14 +406,14 @@ export default function RateLimitsPage() {
                                             <td>{item.is_active ? "Да" : "Нет"}</td>
                                             <td>{item.created_at}</td>
                                             <td>
-                                                <div className="table-actions">
+                                                <TableActions>
                                                     <Button
                                                         variant="danger"
                                                         onClick={() => handleDeleteWhitelist(item.id)}
                                                     >
                                                         Удалить
                                                     </Button>
-                                                </div>
+                                                </TableActions>
                                             </td>
                                         </tr>
                                     ))}
@@ -444,7 +424,7 @@ export default function RateLimitsPage() {
                                         </tr>
                                     )}
                                 </tbody>
-                            </table>
+                            </Table>
                         )}
                     </TableShell>
                 </>

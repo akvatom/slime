@@ -32,7 +32,7 @@ def parse_device(user_agent: str | None) -> dict:
         browser = "Unknown"
 
     if "telegram" in value:
-        device = "Mobile WebView"
+        device = "Telegram WebApp"
     elif "mobile" in value or "android" in value or "iphone" in value:
         device = "Mobile"
     elif "windows" in value:
@@ -144,14 +144,34 @@ class ValkeyTokenService:
 
         return json.loads(raw)
     
-    def touch_session(self, session_id: str) -> None:
-        raw = valkey_client.get(self._session_key(session_id))
-        if not raw:
-            return
+    def touch_session(self, session_id: str, session: dict | None = None) -> None:
+        """Refresh last_activity without doing three Valkey round-trips per API call.
 
-        data = json.loads(raw)
+        get_current_user already loaded the session to validate revocation, so reuse
+        that payload. last_activity is informational and does not need sub-second
+        precision; throttle writes while still checking the session key on every
+        authenticated request.
+        """
+        data = dict(session or {})
+        if not data:
+            raw = valkey_client.get(self._session_key(session_id))
+            if not raw:
+                return
+            data = json.loads(raw)
+
+        interval = max(0, int(settings.SESSION_ACTIVITY_TOUCH_INTERVAL_SECONDS or 0))
+        if interval > 0:
+            raw_last = str(data.get("last_activity") or "")
+            try:
+                last_activity = datetime.fromisoformat(raw_last)
+                if last_activity.tzinfo is None:
+                    last_activity = last_activity.replace(tzinfo=UTC)
+                if (now_utc() - last_activity).total_seconds() < interval:
+                    return
+            except (TypeError, ValueError):
+                pass
+
         data["last_activity"] = now_iso()
-
         ttl = valkey_client.ttl(self._session_key(session_id))
         if ttl > 0:
             valkey_client.setex(

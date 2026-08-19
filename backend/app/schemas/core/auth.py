@@ -38,3 +38,18 @@ class ActiveSessionRead(BaseModel):
     created_at: str
     last_activity: str | None = None
     expires_at: str
+
+class QrLoginStartRead(BaseModel):
+    code: str
+    qr_payload: str
+    expires_at: str
+    ttl_seconds: int = 30
+
+
+class QrLoginStatusRead(BaseModel):
+    status: str
+    expires_at: str | None = None
+    access_token: str | None = None
+    refresh_token: str | None = None
+    token_type: str = "bearer"
+    user_id: int | None = None

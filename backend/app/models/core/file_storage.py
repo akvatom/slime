@@ -7,8 +7,9 @@ from app.core.db import Base
 class CoreFile(Base):
     """A file known by Slime core, independent from any transport provider.
 
-    Application features may create CoreFile rows without depending on a
-    transport or optional product module.
+    Helpdesk/CRM/uploads should create CoreFile rows. Transport layers may cache
+    provider-specific file ids for these rows, but CoreFile rows are not shown in
+    constructor node pickers by default.
     """
 
     __tablename__ = "core_files"
@@ -20,6 +21,8 @@ class CoreFile(Base):
     size_bytes = Column(Integer, nullable=True)
 
     storage_provider = Column(String(64), nullable=False, default="local")
+    storage_profile_id = Column(Integer, ForeignKey("core_storage_profiles.id", ondelete="SET NULL"), nullable=True, index=True)
+    storage_bucket = Column(String(255), nullable=True)
     storage_key = Column(String(1000), nullable=True)
 
     owner_type = Column(String(80), nullable=True, index=True)

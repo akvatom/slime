@@ -15,9 +15,9 @@ class User(Base):
     password_hash = Column(String, nullable=False)
 
     is_active = Column(Boolean, default=True)
-    language = Column(String(8), nullable=False, default="ru", server_default="ru")
 
     role_id = Column(Integer, ForeignKey("roles.id"), nullable=False)
+    language = Column(String(8), nullable=False, default="ru")
 
     created_at = Column(DateTime, default=datetime.utcnow)
 

@@ -1,8 +1,8 @@
 from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import joinedload
 
-from app.core.db import get_db
+from app.core.db import SessionLocal, get_db
 from app.core.security import decode_token
 from app.models.core.user import User
 from app.services.core.valkey_token_service import ValkeyTokenService
@@ -12,7 +12,6 @@ oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login")
 
 def get_current_user(
     token: str = Depends(oauth2_scheme),
-    db: Session = Depends(get_db),
 ) -> User:
     payload = decode_token(token)
 
@@ -45,8 +44,7 @@ def get_current_user(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Session expired or revoked",
         )
-    token_service.touch_session(session_id)
-    
+
     try:
         user_id = int(subject)
     except (TypeError, ValueError):
@@ -55,23 +53,37 @@ def get_current_user(
             detail="Invalid token subject",
         )
 
-    user = (
-        db.query(User)
-        .options(joinedload(User.role))
-        .filter(User.id == user_id)
-        .first()
-    )
-
-    if not user:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="User not found",
+    # Authentication must not pin the endpoint's SQLAlchemy Session for the
+    # entire request. Use a dedicated short-lived Session, eagerly load Role,
+    # then return a detached snapshot.
+    auth_db = SessionLocal()
+    try:
+        user = (
+            auth_db.query(User)
+            .options(joinedload(User.role))
+            .filter(User.id == user_id)
+            .first()
         )
 
-    if not user.is_active:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="User is inactive",
-        )
+        if not user:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="User not found",
+            )
 
+        if not user.is_active:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="User is inactive",
+            )
+
+        auth_db.expunge_all()
+    finally:
+        # Return the PostgreSQL connection before any optional Valkey activity
+        # update. Auth no longer pins a DB checkout while the endpoint runs.
+        auth_db.close()
+
+    # Reuse the session payload already read from Valkey. last_activity is
+    # throttled by ValkeyTokenService, avoiding extra GETs on every request.
+    token_service.touch_session(session_id, session=session)
     return user

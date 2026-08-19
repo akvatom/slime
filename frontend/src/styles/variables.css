@@ -56,11 +56,14 @@
     --secondary-button: color-mix(in srgb, var(--accent) 24%, var(--surface));
     --secondary-button-hover: color-mix(in srgb, var(--accent) 36%, var(--surface-2));
 
-    /* Status */
-    --danger: #dc2626;
-    --danger-hover: #b91c1c;
-    --danger-soft: rgba(220, 38, 38, 0.18);
-    --danger-text: #fca5a5;
+    /* Status
+     * Destructive/error semantics follow the active accent-inverse palette.
+     * The accent-inverse variables are theme-driven, so danger changes with Accent Color too.
+     */
+    --danger: var(--accent-inverse);
+    --danger-hover: var(--accent-inverse-hover);
+    --danger-soft: var(--accent-inverse-soft);
+    --danger-text: color-mix(in srgb, var(--accent-inverse) 84%, var(--text));
 
     --success: #16a34a;
     --success-soft: rgba(22, 163, 74, 0.18);

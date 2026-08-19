@@ -1,31 +1,19 @@
-.account-profile-grid {
+.account-grid {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 16px;
 }
 
-.account-profile-grid > div {
-    display: grid;
-    gap: 6px;
-    padding: 16px;
-    border: 1px solid var(--border-light);
-    border-radius: var(--radius-lg);
-    background: var(--white-04);
-}
-
-.account-profile-grid span {
-    color: var(--text-on-dark-soft);
+.account-label {
     font-size: 13px;
+    color: var(--text-on-dark-soft);
+    margin-bottom: 6px;
 }
 
-.account-profile-grid b {
+.account-value {
+    font-size: 16px;
+    font-weight: 700;
     color: var(--text-on-dark);
-    overflow-wrap: anywhere;
-}
-
-.account-notification-settings {
-    display: grid;
-    gap: 14px;
 }
 
 .account-security-list {
@@ -40,7 +28,7 @@
     gap: 16px;
     padding: 16px;
     border: 1px solid var(--border-light);
-    border-radius: var(--radius-lg);
+    border-radius: 14px;
     background: var(--white-04);
 }
 
@@ -50,29 +38,62 @@
     font-size: 14px;
 }
 
-.account-security-actions {
-    min-width: 220px;
+.account-telegram-actions {
+    min-width: 280px;
+}
+
+.account-telegram-form {
     display: grid;
-    justify-items: stretch;
+    gap: 10px;
+}
+
+.telegram-settings-form {
+    display: grid;
+    gap: 16px;
+}
+
+.two-factor-setup {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 18px;
+    margin-top: 16px;
+    align-items: start;
 }
 
 .two-factor-qr {
-    width: fit-content;
+    background: var(--white);
     padding: 12px;
     border-radius: 14px;
-    background: var(--white);
-    display: grid;
+    display: inline-grid;
     place-items: center;
 }
 
-.backup-code-list {
+.two-factor-form {
+    display: grid;
+    gap: 12px;
+    margin-top: 14px;
+}
+
+.backup-codes-box {
+    margin-top: 16px;
+    padding: 16px;
+    border: 1px solid var(--border-light);
+    border-radius: 14px;
+    background: var(--white-04);
+}
+
+.backup-codes-box p {
+    margin: 6px 0 14px;
+    color: var(--text-on-dark-soft);
+}
+
+.backup-codes-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 10px;
-    margin: 16px 0;
 }
 
-.backup-code-list code {
+.backup-codes-grid code {
     padding: 10px;
     border-radius: 10px;
     background: var(--input-bg);
@@ -92,7 +113,7 @@
     gap: 16px;
     padding: 16px;
     border: 1px solid var(--border-light);
-    border-radius: var(--radius-lg);
+    border-radius: 14px;
     background: var(--white-04);
 }
 
@@ -100,22 +121,22 @@
     display: flex;
     align-items: center;
     gap: 10px;
-    color: var(--text-on-dark);
     font-weight: 800;
+    color: var(--text-on-dark);
 }
 
 .trusted-device-meta {
     margin-top: 6px;
-    color: var(--text-on-dark-soft);
     font-size: 13px;
+    color: var(--text-on-dark-soft);
 }
 
 .trusted-device-agent {
-    max-width: 760px;
     margin-top: 10px;
-    color: var(--text-on-dark-soft);
+    max-width: 760px;
     font-size: 12px;
-    overflow-wrap: anywhere;
+    color: var(--text-on-dark-soft);
+    word-break: break-word;
 }
 
 .trusted-device-empty {
@@ -128,15 +149,43 @@
     font-size: 14px;
 }
 
-.login-shell {
-    min-height: 100vh;
-    display: grid;
-    place-items: center;
-    padding: 24px;
+
+@media (max-width: 960px) {
+    .account-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .account-security-item {
+        flex-direction: column;
+    }
+
+    .account-telegram-actions {
+        min-width: 0;
+        width: 100%;
+    }
+
+    .two-factor-setup {
+        grid-template-columns: 1fr;
+    }
+
+    .backup-codes-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .trusted-device-item {
+        flex-direction: column;
+    }
+}
+.account-url-value {
+    word-break: break-all;
+    font-size: 13px;
 }
 
-.login-card.login-card-single-method {
-    width: min(100%, 480px);
+.login-card-wide {
+    max-width: 980px;
+}
+
+.login-card-split {
     display: grid;
     gap: 18px;
 }
@@ -162,18 +211,33 @@
     letter-spacing: -0.04em;
 }
 
-.login-page-title p {
-    margin: 4px 0 0;
-    color: var(--text-on-dark-soft);
+.login-methods {
+    display: grid;
+    grid-template-columns: minmax(320px, 1fr) minmax(300px, 360px);
+    gap: 18px;
+    align-items: start;
 }
 
 .login-method-card {
+    min-width: 0;
     display: grid;
-    gap: 18px;
-    padding: 22px;
+    gap: 16px;
+    padding: 20px;
     border: 1px solid var(--border-light);
-    border-radius: var(--radius-xl);
-    background: var(--white-04);
+    border-radius: var(--radius-2xl);
+    background: var(--surface-gradient);
+    box-shadow: var(--shadow);
+}
+
+.login-password-section {
+    align-self: start;
+}
+
+.login-qr-section {
+    align-self: start;
+    background: linear-gradient(180deg,
+        color-mix(in srgb, var(--accent) 10%, var(--surface)) 0%,
+        color-mix(in srgb, var(--surface-2) 92%, var(--accent)) 100%);
 }
 
 .login-method-head {
@@ -181,37 +245,611 @@
     gap: 6px;
 }
 
-.login-method-head h2,
-.login-method-head p {
+.login-method-head h2 {
     margin: 0;
+    color: var(--text-on-dark);
+    font-size: 18px;
 }
 
 .login-method-head p {
+    margin: 0;
     color: var(--text-on-dark-soft);
-    font-size: 14px;
+    font-size: 13px;
+    line-height: 1.45;
 }
 
 .login-form-grid {
+    width: 100%;
+    align-content: start;
+}
+
+.login-qr-timer {
+    display: grid;
+    gap: 8px;
+    padding: 12px;
+    border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--border-light));
+    border-radius: var(--radius-lg);
+    background: color-mix(in srgb, var(--accent) 14%, var(--surface));
+    color: var(--text-on-dark);
+}
+
+.login-qr-timer > div:first-child {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.login-qr-timer span {
+    color: var(--text-on-dark-soft);
+    font-size: 12px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+}
+
+.login-qr-timer b {
+    font-size: 22px;
+    line-height: 1;
+    color: var(--text-on-dark);
+}
+
+.login-qr-timer.expired {
+    border-color: color-mix(in srgb, var(--danger) 40%, var(--border-light));
+    background: var(--danger-soft);
+}
+
+.login-qr-progress {
+    height: 7px;
+    overflow: hidden;
+    border-radius: var(--radius-pill);
+    background: var(--white-08);
+}
+
+.login-qr-progress i {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: linear-gradient(90deg, var(--accent), var(--primary-light));
+    transition: width 0.25s ease;
+}
+
+.login-qr-code,
+.login-qr-placeholder {
+    display: grid;
+    place-items: center;
+    min-height: 238px;
+    border-radius: var(--radius-xl);
+    background: color-mix(in srgb, var(--input-bg) 52%, transparent);
+    color: var(--text-on-dark);
+    text-align: center;
+    border: 1px solid var(--border-light);
+}
+
+.login-qr-frame {
+    display: grid;
+    place-items: center;
+    width: 212px;
+    height: 212px;
+    padding: 14px;
+    border-radius: 20px;
+    background: #ffffff;
+    box-shadow: 0 14px 34px rgba(0, 0, 0, 0.16);
+}
+
+.login-qr-placeholder {
+    gap: 4px;
+    color: var(--text-muted, #64748b);
+    font-weight: 900;
+    font-size: 32px;
+}
+
+.login-qr-placeholder small {
+    display: block;
+    color: var(--text-on-dark-soft);
+    font-size: 12px;
+    font-weight: 700;
+}
+
+
+@media (max-width: 860px) {
+    .login-methods {
+        grid-template-columns: 1fr;
+    }
+}
+
+.login-methods-split {
+    align-items: center;
+}
+
+.login-password-section,
+.login-qr-section {
+    height: auto;
+}
+
+.login-qr-section {
+    justify-self: center;
+    width: 100%;
+    max-width: 380px;
+}
+
+.account-telegram-actions {
+    display: grid;
+    justify-items: end;
+    gap: 10px;
+}
+
+@media (max-width: 860px) {
+    .login-methods-split {
+        align-items: stretch;
+    }
+
+    .login-qr-section {
+        max-width: none;
+    }
+
+    .account-telegram-actions {
+        justify-items: stretch;
+    }
+}
+
+/* Login split layout centering */
+.login-shell {
+    align-items: center;
+    justify-items: center;
+}
+
+.login-card-wide.login-card-split {
+    align-self: center;
+}
+
+.login-methods-split {
+    justify-content: center;
+}
+
+/* QR login layout polish: independent cards, equal visual sizes, timer-as-button */
+.login-card-wide {
+    width: min(100%, 980px);
+}
+
+.login-methods-split {
+    grid-template-columns: minmax(320px, 420px) minmax(320px, 420px);
+    align-items: start;
+    justify-content: center;
+}
+
+.login-method-card {
+    min-height: 472px;
+    align-content: start;
+}
+
+.login-password-section,
+.login-qr-section {
+    width: 100%;
+    max-width: 420px;
+    justify-self: center;
     align-self: start;
 }
 
-@media (max-width: 760px) {
-    .account-profile-grid,
-    .backup-code-list {
-        grid-template-columns: 1fr;
+.login-password-section .login-form-grid {
+    align-self: start;
+}
+
+.login-qr-section {
+    grid-template-rows: auto auto minmax(0, auto) auto;
+}
+
+.login-qr-visual {
+    display: grid;
+    place-items: center;
+}
+
+.login-qr-code,
+.login-qr-placeholder {
+    --login-qr-box-size: 224px;
+    width: var(--login-qr-box-size);
+    height: var(--login-qr-box-size);
+    min-height: 0;
+    justify-self: center;
+}
+
+.login-qr-frame {
+    width: var(--login-qr-box-size);
+    height: var(--login-qr-box-size);
+    padding: 18px;
+    border-radius: 22px;
+}
+
+
+.login-qr-action {
+    position: relative;
+    overflow: hidden;
+    width: 100%;
+    min-height: 48px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    border: 1px solid color-mix(in srgb, var(--accent) 34%, var(--border-light));
+    border-radius: var(--radius-lg);
+    padding: 0 16px;
+    background: color-mix(in srgb, var(--accent) 14%, var(--surface));
+    color: var(--text-on-dark);
+    font-weight: 850;
+    cursor: pointer;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.06);
+}
+
+.login-qr-action span,
+.login-qr-action b {
+    position: relative;
+    z-index: 1;
+}
+
+.login-qr-action b {
+    min-width: 44px;
+    text-align: right;
+    color: color-mix(in srgb, var(--accent) 74%, var(--text-on-dark));
+    font-size: 14px;
+}
+
+.login-qr-action.expired {
+    border-color: color-mix(in srgb, var(--danger) 42%, var(--border-light));
+    background: var(--danger-soft);
+}
+
+.login-qr-action.expired b {
+    color: var(--danger);
+}
+
+.login-qr-action-progress {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    height: 4px;
+    border-radius: 0 var(--radius-pill) var(--radius-pill) 0;
+    background: linear-gradient(90deg, var(--accent), var(--primary-light));
+    transition: width 0.25s ease;
+}
+
+@media (max-width: 860px) {
+    .login-methods-split {
+        grid-template-columns: minmax(0, 420px);
     }
 
-    .account-security-item,
-    .trusted-device-item {
-        flex-direction: column;
+    .login-method-card {
+        min-height: auto;
+    }
+}
+
+
+/* Login v4: single centered method panel with QR as default */
+.login-card-wide.login-card-single-method {
+    width: min(100%, 480px);
+    max-width: 480px;
+    display: grid;
+    gap: 18px;
+    align-self: center;
+}
+
+.login-method-toggle {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    padding: 6px;
+    border: 1px solid var(--border-light);
+    border-radius: var(--radius-pill);
+    background: color-mix(in srgb, var(--input-bg) 70%, transparent);
+}
+
+.login-method-toggle button {
+    min-height: 42px;
+    border: 0;
+    border-radius: var(--radius-pill);
+    background: transparent;
+    color: var(--text-on-dark-soft);
+    font-weight: 900;
+    letter-spacing: 0.01em;
+    cursor: pointer;
+    transition: background 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.login-method-toggle button.active {
+    background: linear-gradient(135deg, var(--accent), var(--primary));
+    color: var(--text-inverse, #ffffff);
+    box-shadow: 0 10px 24px color-mix(in srgb, var(--accent) 28%, transparent);
+}
+
+.login-mode-body {
+    display: grid;
+}
+
+.login-mode-panel {
+    width: 100%;
+    min-height: 438px;
+    align-content: space-between;
+    box-sizing: border-box;
+}
+
+.login-mode-panel.login-password-section {
+    max-width: none;
+}
+
+.login-mode-panel.login-qr-section {
+    max-width: none;
+    grid-template-rows: auto 1fr auto;
+}
+
+.login-mode-panel .login-form-grid {
+    align-self: center;
+}
+
+.login-qr-visual {
+    align-self: center;
+}
+
+.login-qr-code,
+.login-qr-placeholder,
+.login-qr-frame {
+    --login-qr-box-size: 224px;
+    width: var(--login-qr-box-size);
+    height: var(--login-qr-box-size);
+    min-height: 0;
+    box-sizing: border-box;
+}
+
+.login-qr-code,
+.login-qr-placeholder {
+    justify-self: center;
+}
+
+.login-qr-frame {
+    padding: 18px;
+}
+
+.login-qr-frame svg {
+    width: 100%;
+    height: 100%;
+}
+
+.login-qr-action {
+    min-height: 52px;
+}
+
+.login-error-block {
+    margin: 0;
+}
+
+@media (max-width: 560px) {
+    .login-card-wide.login-card-single-method {
+        width: 100%;
     }
 
-    .account-security-actions {
+    .login-mode-panel {
+        min-height: 410px;
+        padding: 18px;
+    }
+
+    .login-qr-code,
+    .login-qr-placeholder,
+    .login-qr-frame {
+        --login-qr-box-size: min(224px, 68vw);
+    }
+}
+
+/* Login v5: QR-first locked timer state and compact form panel */
+.login-shell {
+    min-height: 100vh;
+    display: grid;
+    place-items: center;
+    padding: clamp(18px, 4vw, 44px);
+}
+
+.login-card-wide.login-card-single-method {
+    width: min(100%, 460px);
+    max-width: 460px;
+    align-self: center;
+}
+
+.login-method-toggle button:disabled {
+    cursor: not-allowed;
+    opacity: 0.48;
+}
+
+.login-mode-body {
+    align-items: start;
+}
+
+.login-mode-panel {
+    min-height: 0;
+    align-content: start;
+    gap: 16px;
+}
+
+.login-mode-panel.login-qr-section {
+    min-height: 408px;
+    grid-template-rows: auto 1fr auto;
+}
+
+.login-mode-panel.login-password-section {
+    min-height: 0;
+    padding: 18px;
+    gap: 14px;
+    align-content: start;
+}
+
+.login-mode-panel.login-password-section .login-method-head {
+    gap: 4px;
+}
+
+.login-mode-panel.login-password-section .login-method-head h2 {
+    font-size: 17px;
+}
+
+.login-mode-panel.login-password-section .login-method-head p {
+    font-size: 12px;
+}
+
+.login-mode-panel.login-password-section .login-form-grid {
+    align-self: start;
+    gap: 12px;
+}
+
+.login-qr-action:disabled {
+    cursor: wait;
+    opacity: 1;
+}
+
+.login-qr-action:disabled span,
+.login-qr-action:disabled b {
+    color: var(--text-on-dark);
+}
+
+.login-qr-action:not(:disabled):hover {
+    border-color: color-mix(in srgb, var(--accent) 58%, var(--border-light));
+    background: color-mix(in srgb, var(--accent) 20%, var(--surface));
+}
+
+@media (max-width: 560px) {
+    .login-mode-panel.login-qr-section {
+        min-height: 382px;
+    }
+
+    .login-mode-panel.login-password-section {
+        padding: 16px;
+    }
+}
+
+/* Login method toggle should not jump between QR and form modes */
+.login-method-toggle {
+    min-height: 56px;
+    grid-auto-rows: 44px;
+    contain: layout paint;
+}
+
+.login-method-toggle button {
+    min-width: 0;
+    width: 100%;
+    transform: none !important;
+}
+
+.login-mode-body {
+    min-height: 408px;
+    align-items: stretch;
+}
+
+.login-mode-panel.login-password-section,
+.login-mode-panel.login-qr-section {
+    min-height: 408px;
+}
+
+@media (max-width: 560px) {
+    .login-mode-body,
+    .login-mode-panel.login-password-section,
+    .login-mode-panel.login-qr-section {
+        min-height: 382px;
+    }
+}
+
+/* Login v6: stable toggle, compact visible form, invisible spacer below */
+.login-mode-body {
+    --login-qr-panel-height: 408px;
+    min-height: var(--login-qr-panel-height);
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    overflow: hidden;
+}
+
+.login-mode-active-shell {
+    display: grid;
+    animation: login-panel-slide-in 0.24s ease-out;
+}
+
+.login-mode-body-form .login-mode-active-shell {
+    align-self: stretch;
+}
+
+.login-mode-panel.login-password-section {
+    min-height: 0;
+    max-width: none;
+    padding: 18px;
+}
+
+.login-mode-panel.login-qr-section {
+    min-height: var(--login-qr-panel-height);
+    max-width: none;
+}
+
+.login-mode-spacer {
+    flex: 1 1 auto;
+    min-height: max(0px, calc(var(--login-qr-panel-height) - 286px));
+    pointer-events: none;
+    visibility: hidden;
+}
+
+.login-password-section .switch {
+    justify-content: flex-start;
+}
+
+@keyframes login-panel-slide-in {
+    from {
+        opacity: 0;
+        transform: translateY(14px) scale(0.985);
+        filter: blur(4px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+        filter: blur(0);
+    }
+}
+
+@media (max-width: 560px) {
+    .login-mode-body {
+        --login-qr-panel-height: 382px;
+    }
+}
+
+.account-language-select {
+    width: min(260px, 100%);
+    min-width: 220px;
+}
+
+@media (max-width: 720px) {
+    .account-language-select {
         width: 100%;
         min-width: 0;
     }
+}
 
-    .login-shell {
-        padding: 14px;
-    }
+.login-language-switch {
+    display: inline-flex;
+    align-self: flex-end;
+    gap: 4px;
+    padding: 4px;
+    margin: -2px 0 4px auto;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--surface-2);
+}
+
+.login-language-switch button {
+    min-width: 42px;
+    min-height: 32px;
+    padding: 0 10px;
+    border: 0;
+    border-radius: 9px;
+    background: transparent;
+    color: var(--text-muted);
+    cursor: pointer;
+    font: inherit;
+    font-weight: 700;
+}
+
+.login-language-switch button.active {
+    background: var(--surface-raised);
+    color: var(--text);
+    box-shadow: var(--shadow-soft);
 }

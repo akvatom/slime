@@ -1,11 +1,12 @@
 <div align="center">
   <img src="./slime.gif" alt="Slime Core" width="104" height="104">
 
-  # Slime Core 1.0
+  # Slime Core
 
-  **Открытое ядро для управления пользователями, доступом, безопасностью и системными событиями.**
+  **Open kernel for users, access control, security, Employee WebApp, storage and platform operations.**
 
-  [![Version](https://img.shields.io/badge/version-1.0.0-2ea44f)](#)
+  [Русский](#русский) · [English](#english)
+
   [![License](https://img.shields.io/badge/license-MIT-yellow.svg)](LICENSE.md)
   [![Python](https://img.shields.io/badge/Python-3.13-3776AB?logo=python&logoColor=white)](#)
   [![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=111)](#)
@@ -15,341 +16,639 @@
 
 ---
 
-## О проекте
+# Русский
 
-**Slime Core** — самостоятельное open-source ядро платформы Slime. Оно предоставляет готовую административную панель и backend для базовых задач, которые нужны большинству внутренних сервисов и B2B-систем:
+## Что это
 
-- авторизация и обновление сессий;
-- пользователи, роли и древовидная иерархия ролей;
-- флаги доступа и проверка разрешений;
-- двухфакторная аутентификация;
-- доверенные устройства и активные сессии;
-- защищённое хранение credentials;
-- rate limiting, whitelist и временная блокировка IP;
-- системные оповещения и уведомления;
-- метрики и операционная история;
-- наблюдение за Valkey Streams и DLQ;
-- адаптивный административный интерфейс.
+**Slime Core** — открытое ядро платформы Slime. Репозиторий содержит только kernel/core и общую модульную инфраструктуру. Прикладные продуктовые модули намеренно не включены.
 
-Это **core-only редакция**.
+В эту редакцию ядра входят не только базовые пользователи и роли, но и актуальные kernel-компоненты из основной ветки Slime:
 
-## Возможности
+- авторизация по JWT access/refresh token;
+- пользователи и древовидная иерархия ролей;
+- флаги доступа и permission cache;
+- 2FA и backup codes;
+- доверенные устройства и управление активными сессиями;
+- защищённые credentials;
+- rate limiting, whitelist и временные блокировки;
+- системные alerts и уведомления;
+- Valkey Streams + DLQ для core workers;
+- ClickHouse для core metrics и операционных request/event таблиц;
+- системный Telegram Bot;
+- привязка Telegram-аккаунта сотрудника;
+- QR/login primitives;
+- **Employee WebApp**: конструктор layout, runtime, custom sections и role layouts;
+- **Core Storage**: внешние S3-compatible профили, приватные объекты и presigned delivery;
+- RU/EN интерфейс и сохранение языка пользователя;
+- адаптивная React/Vite admin-панель.
 
-| Область | Что доступно |
-|---|---|
-| Доступ | JWT access/refresh tokens, роли, флаги и permission cache |
-| Безопасность | 2FA, доверенные устройства, управление сессиями, rate limits |
-| Администрирование | Пользователи, роли, иерархия ролей, whitelist и credentials |
-| Наблюдаемость | Метрики, алерты, ClickHouse и состояние Valkey Streams |
-| Интерфейс | React-панель, единая навигация и адаптивная тема |
-| Развёртывание | Docker Compose, локальный nginx и постоянные volumes |
+### Что не входит
+
+В репозитории **нет** прикладных модулей:
+
+```text
+analytics
+audit
+constructor
+demo
+helpdesk
+payroll
+transport_telegram
+workforce
+```
+
+При этом общая инфраструктура модулей (`registry`, `module_loader`, `flag_registry`, `transport_hooks`) остаётся частью ядра, чтобы внешний модуль можно было подключать к Slime Core без переписывания kernel.
+
+> Системный Telegram Bot в `core` — это kernel-функция. Отдельный `transport_telegram` как транспортный модуль в репозиторий не включён.
+
+---
 
 ## Архитектура
 
 ```mermaid
 flowchart LR
-    U[Браузер] --> N[nginx :80]
-    N --> F[React frontend]
-    N --> B[FastAPI backend :8000]
+    U[Browser] --> N[nginx]
+    N --> F[React / Vite]
+    N --> B[FastAPI]
 
     B --> P[(PostgreSQL)]
     B --> V[(Valkey)]
     B --> C[(ClickHouse)]
+    B --> S[(External S3-compatible storage)]
 
-    V --> AW[Alerts worker]
-    V --> MW[Metrics worker]
-    V --> NW[Notification worker]
-
-    AW --> P
-    MW --> C
-    NW --> V
+    V --> AW[alerts-worker]
+    V --> MW[metrics-worker]
+    V --> NW[notification-worker]
 ```
 
-Внешней точкой входа является nginx. Он отдаёт frontend и проксирует `/api/v1`, `/docs`, `/redoc` и OpenAPI-схему в backend.
+### PostgreSQL
 
-## Технологии
+Хранит состояние ядра:
 
-| Слой | Технологии |
-|---|---|
-| Backend | Python 3.13, FastAPI, SQLAlchemy, Alembic |
-| Frontend | React 19, Vite, React Router, Recharts |
-| Основная БД | PostgreSQL 17 |
-| Кэш и очереди | Valkey 8.1 |
-| Метрики | ClickHouse |
-| Reverse proxy | nginx |
-| Запуск | Docker Compose |
+- users / roles / flags;
+- 2FA и trusted devices;
+- credentials;
+- Telegram account-link и QR sessions;
+- Employee WebApp sections/layouts/sessions;
+- storage profiles и metadata файлов.
+
+### Valkey
+
+Используется для:
+
+- cache;
+- permission cache;
+- rate limiting;
+- core Streams;
+- notifications;
+- DLQ и retry-механики.
+
+### ClickHouse
+
+Используется ядром для метрик и операционных таблиц. Прикладные analytics/audit-модули сюда не включены.
+
+### Core Storage
+
+Slime Core **не поднимает bundled MinIO**. Хранилище настраивается в интерфейсе как внешний S3-compatible provider:
+
+- AWS S3;
+- Cloudflare R2;
+- MinIO, поднятый отдельно;
+- Selectel / Yandex / другие S3-compatible providers.
+
+Secrets storage-профилей шифруются на стороне ядра. Для приватных объектов можно использовать короткоживущие presigned URL.
+
+---
 
 ## Быстрый запуск
 
 ### Требования
 
-Установите:
-
-- Docker Desktop или Docker Engine;
+- Docker Engine / Docker Desktop;
 - Docker Compose v2;
-- Git — только если клонируете репозиторий.
+- Git, если репозиторий клонируется через Git.
 
-### 1. Получите проект
+### 1. Скачать
 
-```text
-git clone <URL_РЕПОЗИТОРИЯ>
+```bash
+git clone https://github.com/akvatom/slime.git
 cd slime
 ```
 
-При работе с уже скачанным архивом просто откройте терминал в корне проекта.
+### 2. Настроить окружение
 
-### 2. Подготовьте конфигурацию
+Для локального запуска можно использовать `.env.example` напрямую.
 
-Для локального запуска ничего менять не требуется: Docker Compose читает `.env.example` напрямую.
+Для собственных значений:
 
-Для собственных значений создайте `.env`:
-
-```text
+```bash
 cp .env.example .env
 ```
 
-В Windows PowerShell:
+PowerShell:
 
-```text
+```powershell
 Copy-Item .env.example .env
 ```
 
-После создания `.env` измените в нём:
+После этого запускайте Compose так:
 
-```text
-SLIME_ENV_FILE=.env
+```powershell
+$env:SLIME_ENV_FILE = ".env"
 ```
 
-### 3. Соберите и запустите сервисы
+или измените переменную `SLIME_ENV_FILE` удобным для вашей среды способом.
 
-```text
+### 3. Запустить сервисы
+
+```bash
 docker compose up -d --build
 ```
 
-### 4. Примените миграции
+### 4. Применить миграции
 
-```text
+```bash
 docker compose exec backend alembic upgrade head
 ```
 
-### 5. Создайте системные данные и администратора
+Текущий core-only head:
 
 ```text
+0003_core_webapp_storage_telegram
+```
+
+### 5. Seed
+
+```bash
 docker compose exec backend python -m app.seed
 ```
 
-При первом seed создаётся локальный администратор:
+Локальный seed по умолчанию:
 
 ```text
-Логин: admin
-Пароль: admin
+login:    admin
+password: admin123
 ```
 
-> Сразу смените пароль после первого входа. Эти данные предназначены только для локального запуска.
+Сразу смените пароль за пределами локальной разработки.
 
-### 6. Откройте приложение
+### 6. Открыть
 
-| Назначение | Адрес |
+| Назначение | URL |
 |---|---|
-| Веб-интерфейс | `http://localhost` |
-| Swagger UI | `http://localhost/docs` |
-| OpenAPI JSON | `http://localhost/openapi.json` |
+| Web UI | `http://localhost` |
+| Swagger | `http://localhost/docs` |
+| OpenAPI | `http://localhost/openapi.json` |
 
-Если порт `80` занят, измените `NGINX_HTTP_PORT` в `.env`, например:
+---
 
-```text
-NGINX_HTTP_PORT=8080
-```
+## Docker Compose
 
-После этого интерфейс будет доступен по адресу `http://localhost:8080`.
-
-## Основные команды
-
-### Посмотреть состояние контейнеров
-
-```text
-docker compose ps
-```
-
-### Смотреть общие логи
-
-```text
-docker compose logs -f
-```
-
-### Смотреть логи backend
-
-```text
-docker compose logs -f backend
-```
-
-### Повторно применить миграции
-
-```text
-docker compose exec backend alembic upgrade head
-```
-
-### Повторно синхронизировать флаги и системные данные
-
-```text
-docker compose exec backend python -m app.seed
-```
-
-Seed не сбрасывает пароль уже существующего администратора.
-
-### Перезапустить проект
-
-```text
-docker compose restart
-```
-
-### Остановить проект
-
-```text
-docker compose down
-```
-
-### Полностью удалить локальные данные
-
-```text
-docker compose down -v
-```
-
-> Команда с `-v` удаляет PostgreSQL, Valkey и ClickHouse volumes. Восстановить эти данные после удаления нельзя.
-
-## Конфигурация
-
-Все доступные параметры описаны в [`.env.example`](.env.example). Основные группы:
-
-| Группа | Примеры параметров |
-|---|---|
-| Приложение | `APP_NAME`, `APP_VERSION`, `DEBUG`, `ENVIRONMENT` |
-| Сеть | `NGINX_HTTP_PORT`, `FRONTEND_URL`, `PUBLIC_BASE_URL`, `CORS_ORIGINS` |
-| PostgreSQL | `POSTGRES_HOST`, `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` |
-| Valkey | `VALKEY_URL`, `VALKEY_PREFIX`, параметры Streams и DLQ |
-| Авторизация | `SECRET_KEY`, сроки access/refresh token |
-| Безопасность | rate limits, trusted-device cookies, 2FA lock settings |
-| ClickHouse | подключение, база метрик и TTL |
-| Брендинг | `VITE_BRANDING_*` |
-
-### Минимум перед внешним развёртыванием
-
-Обязательно измените:
-
-```text
-DEBUG=false
-ENVIRONMENT=production
-SECRET_KEY=<длинный случайный секрет>
-POSTGRES_PASSWORD=<надёжный пароль>
-CLICKHOUSE_PASSWORD=<надёжный пароль>
-TRUSTED_DEVICE_COOKIE_SECURE=true
-```
-
-Также настройте реальные `FRONTEND_URL`, `PUBLIC_BASE_URL`, `CORS_ORIGINS`, TLS и внешний reverse proxy.
-
-## Сервисы Docker Compose
+Поднимаются только сервисы ядра:
 
 | Сервис | Назначение |
 |---|---|
-| `nginx` | Единая локальная точка входа |
-| `frontend` | Production-сборка React |
+| `nginx` | единая HTTP-точка входа |
+| `frontend` | React production build |
 | `backend` | FastAPI API |
-| `db` | PostgreSQL |
-| `valkey` | Кэш, rate limits, очереди и Streams |
-| `clickhouse` | Метрики и операционная история |
-| `alerts-worker` | Проверка правил системных оповещений |
-| `metrics-worker` | Обработка очереди метрик |
-| `notification-worker` | Обработка системных уведомлений |
+| `db` | PostgreSQL 17 |
+| `valkey` | cache / rate limit / streams |
+| `clickhouse` | metrics / operational tables |
+| `alerts-worker` | core alert rules |
+| `metrics-worker` | обработка core metrics stream |
+| `notification-worker` | системные уведомления |
 
-## Структура репозитория
+В Compose нет workers прикладных модулей.
+
+---
+
+## Employee WebApp
+
+Employee WebApp является частью kernel и поэтому находится в этой core-only редакции.
+
+В ядре есть:
+
+- конструктор role-dependent layout;
+- custom sections;
+- registry для cards/sections внешних модулей;
+- runtime;
+- WebApp sessions;
+- Telegram/QR authentication primitives.
+
+Внешние модули могут объявлять свои Employee WebApp sections/cards через manifest, не меняя сам core.
+
+---
+
+## Storage
+
+Раздел **Storage** позволяет управлять S3-compatible профилями:
+
+- endpoint/public endpoint;
+- region;
+- bucket;
+- access key / encrypted secret key;
+- path-style;
+- default profile;
+- upload limit;
+- TTL presigned URL.
+
+Core хранит metadata файла отдельно от storage provider, поэтому прикладные модули могут ссылаться на `CoreFile`, не привязываясь к конкретному S3-вендору.
+
+---
+
+## Языки
+
+Core UI поддерживает:
 
 ```text
-slime-core-v1/
-├── backend/                 # FastAPI, модели, API, workers и Alembic
-│   ├── alembic/             # Миграции PostgreSQL
+ru
+en
+```
+
+Язык сохраняется для пользователя через account preferences. Внешние frontend-модули могут регистрировать собственные переводы через общий i18n registry.
+
+---
+
+## Структура
+
+```text
+slime/
+├── backend/
+│   ├── alembic/
+│   │   └── versions/
+│   │       ├── 0001_core_v1.py
+│   │       ├── 0002_add_user_language.py
+│   │       └── 0003_core_webapp_storage_telegram.py
 │   └── app/
-│       ├── api/             # HTTP API
-│       ├── core/            # Конфигурация и инфраструктура
-│       ├── models/          # SQLAlchemy-модели
-│       ├── modules/core/    # Единственный продуктовый модуль
-│       └── services/        # Бизнес-логика ядра
-├── frontend/                # React/Vite административный интерфейс
+│       ├── api/v1/core/
+│       ├── core/
+│       ├── models/core/
+│       ├── modules/
+│       │   ├── core/
+│       │   └── *.py              # generic module infrastructure
+│       ├── schemas/core/
+│       └── services/core/
+├── frontend/
 │   └── src/
-│       ├── app/             # Router, auth и общие страницы
-│       ├── modules/core/    # Страницы и компоненты ядра
-│       ├── shared/          # Общие UI-компоненты и API-клиент
-│       └── widgets/         # Компоновка приложения
-├── nginx/                   # Локальный reverse proxy
-├── .env.example             # Полный пример конфигурации
-├── docker-compose.yml       # Локальное окружение
-└── LICENSE.md               # MIT License
+│       ├── app/
+│       ├── modules/
+│       │   ├── core/
+│       │   └── registry.js
+│       ├── shared/
+│       └── widgets/
+├── nginx/
+├── .env.example
+├── docker-compose.yml
+└── LICENSE.md
 ```
 
-## API и здоровье сервисов
+---
 
-API имеет базовый префикс:
+## Разработка
 
-```text
-/api/v1
-```
+Backend:
 
-Интерактивная документация создаётся FastAPI автоматически и доступна на `/docs`.
-
-Для первоначальной диагностики используйте:
-
-```text
-docker compose ps
-docker compose logs --tail=100 backend
-docker compose logs --tail=100 db
-docker compose logs --tail=100 valkey
-docker compose logs --tail=100 clickhouse
-```
-
-## Разработка без общего nginx
-
-Frontend можно запустить отдельно:
-
-```text
-cd frontend
-npm install
-npm run dev
-```
-
-Backend можно запустить отдельно после подготовки Python-окружения и доступных PostgreSQL, Valkey и ClickHouse:
-
-```text
+```bash
 cd backend
 python -m venv .venv
-```
-
-Linux/macOS:
-
-```text
-source .venv/bin/activate
-```
-
-Windows PowerShell:
-
-```text
-.\.venv\Scripts\Activate.ps1
-```
-
-Затем:
-
-```text
+source .venv/bin/activate  # Linux/macOS
 pip install -r requirements.txt
 alembic upgrade head
 python -m app.seed
 uvicorn app.main:app --reload
 ```
 
-Для первого знакомства рекомендуется запуск через Docker Compose: он поднимает все необходимые зависимости и workers одной командой.
+Windows PowerShell activation:
+
+```powershell
+.\.venv\Scripts\Activate.ps1
+```
+
+Frontend:
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+---
+
+## Добавление внешних модулей
+
+Slime Core сохраняет module registry/manifest архитектуру. Внешний модуль может добавить:
+
+- routes;
+- flags;
+- workers;
+- models/services;
+- admin WebApp pages/widgets/actions/providers;
+- Employee WebApp sections/cards;
+- transport hooks.
+
+Core сам при этом можно оставлять без изменений.
+
+---
+
+## Production checklist
+
+Перед внешним развёртыванием как минимум:
+
+```text
+DEBUG=false
+ENVIRONMENT=production
+SECRET_KEY=<long random secret>
+POSTGRES_PASSWORD=<strong password>
+CLICKHOUSE_PASSWORD=<strong password>
+TRUSTED_DEVICE_COOKIE_SECURE=true
+FRONTEND_URL=https://your-app.example.com
+PUBLIC_BASE_URL=https://your-api.example.com
+CORS_ORIGINS=https://your-app.example.com
+```
+
+Также настройте TLS/reverse proxy и внешний S3-compatible storage profile.
+
+---
 
 ## Лицензия
 
-Slime Core 1.0 распространяется по лицензии [MIT](LICENSE.md). Вы можете использовать, изменять и распространять ядро, в том числе в коммерческих проектах, при сохранении copyright-уведомления и текста лицензии.
+Slime Core распространяется по [MIT License](LICENSE.md).
 
 ```text
 Copyright (c) 2026 Omar Akhmetov
 ```
-<img src="./frontend/src/assets/slime-logo.svg" alt="Slime Core" width="104" height="104">
+
+---
+
+# English
+
+## What is Slime Core?
+
+**Slime Core** is the open kernel of the Slime platform. This repository contains the kernel and generic module infrastructure only. Product/application modules are intentionally excluded.
+
+The current core includes:
+
+- JWT access/refresh authentication;
+- users and hierarchical roles;
+- permission flags and permission cache;
+- 2FA, backup codes and trusted devices;
+- active session management;
+- encrypted credentials;
+- rate limiting, whitelist and temporary bans;
+- core alerts and notifications;
+- Valkey Streams and DLQ tooling;
+- ClickHouse core metrics / operational tables;
+- system Telegram Bot;
+- employee Telegram account linking;
+- QR/login primitives;
+- **Employee WebApp** constructor, runtime, custom sections and role layouts;
+- **Core Storage** with external S3-compatible profiles and private object delivery;
+- persistent RU/EN user interface preferences;
+- React/Vite administration UI.
+
+### Not included
+
+This core-only repository does **not** bundle these product modules:
+
+```text
+analytics
+audit
+constructor
+demo
+helpdesk
+payroll
+transport_telegram
+workforce
+```
+
+Generic module infrastructure stays in the kernel so external modules can register routes, permissions, workers, WebApp entries and hooks without changing Slime Core.
+
+> The system Telegram Bot belongs to the kernel. The separate `transport_telegram` product transport module is not included.
+
+---
+
+## Architecture
+
+```mermaid
+flowchart LR
+    U[Browser] --> N[nginx]
+    N --> F[React / Vite]
+    N --> B[FastAPI]
+
+    B --> P[(PostgreSQL)]
+    B --> V[(Valkey)]
+    B --> C[(ClickHouse)]
+    B --> S[(External S3-compatible storage)]
+
+    V --> AW[alerts-worker]
+    V --> MW[metrics-worker]
+    V --> NW[notification-worker]
+```
+
+PostgreSQL owns kernel state, Valkey provides cache/rate limiting/streams, ClickHouse stores core metrics and operational data, and file bytes live in a configured external S3-compatible provider.
+
+Slime Core does **not** bundle MinIO. You can configure AWS S3, Cloudflare R2, a separately deployed MinIO instance or another S3-compatible provider from the Storage section.
+
+---
+
+## Quick start
+
+### Requirements
+
+- Docker Engine / Docker Desktop;
+- Docker Compose v2;
+- Git if you want to clone the repository.
+
+### 1. Clone
+
+```bash
+git clone https://github.com/akvatom/slime.git
+cd slime
+```
+
+### 2. Environment
+
+The local stack can use `.env.example` directly. For custom values:
+
+```bash
+cp .env.example .env
+```
+
+PowerShell:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+### 3. Start
+
+```bash
+docker compose up -d --build
+```
+
+### 4. Migrate
+
+```bash
+docker compose exec backend alembic upgrade head
+```
+
+Current core-only Alembic head:
+
+```text
+0003_core_webapp_storage_telegram
+```
+
+### 5. Seed
+
+```bash
+docker compose exec backend python -m app.seed
+```
+
+Local defaults:
+
+```text
+username: admin
+password: admin123
+```
+
+Change the default password immediately outside local development.
+
+### 6. Open
+
+| Purpose | URL |
+|---|---|
+| Web UI | `http://localhost` |
+| Swagger | `http://localhost/docs` |
+| OpenAPI | `http://localhost/openapi.json` |
+
+---
+
+## Core services
+
+| Service | Purpose |
+|---|---|
+| `nginx` | single HTTP entry point |
+| `frontend` | React production build |
+| `backend` | FastAPI API |
+| `db` | PostgreSQL 17 |
+| `valkey` | cache, rate limiting and streams |
+| `clickhouse` | metrics and operational tables |
+| `alerts-worker` | core alert checks |
+| `metrics-worker` | core metrics processing |
+| `notification-worker` | system notifications |
+
+No product-module workers are included.
+
+---
+
+## Employee WebApp
+
+Employee WebApp is part of the kernel. Core provides:
+
+- role-dependent layouts;
+- custom sections;
+- external module section/card registry;
+- runtime;
+- WebApp sessions;
+- Telegram/QR authentication primitives.
+
+External modules can publish their own Employee WebApp sections/cards through manifests without changing the kernel.
+
+---
+
+## Storage
+
+Core Storage manages external S3-compatible profiles with:
+
+- endpoint and optional public endpoint;
+- region and bucket;
+- access key and encrypted secret key;
+- path-style addressing;
+- default/active profile state;
+- upload limits;
+- presigned URL TTL.
+
+File metadata is stored as `CoreFile`, independently from any specific S3 vendor.
+
+---
+
+## Languages
+
+The core interface supports:
+
+```text
+ru
+en
+```
+
+The selected language is stored in account preferences. External frontend modules can register their own translations through the shared i18n registry.
+
+---
+
+## Development
+
+Backend:
+
+```bash
+cd backend
+python -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+alembic upgrade head
+python -m app.seed
+uvicorn app.main:app --reload
+```
+
+Frontend:
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+---
+
+## External module model
+
+The public core keeps the manifest/registry architecture. External modules can register:
+
+- API routes;
+- permissions;
+- workers;
+- models and services;
+- Admin WebApp pages/widgets/actions/providers;
+- Employee WebApp sections/cards;
+- transport hooks.
+
+That keeps the kernel stable while application functionality stays modular.
+
+---
+
+## Production checklist
+
+At minimum, replace local defaults:
+
+```text
+DEBUG=false
+ENVIRONMENT=production
+SECRET_KEY=<long random secret>
+POSTGRES_PASSWORD=<strong password>
+CLICKHOUSE_PASSWORD=<strong password>
+TRUSTED_DEVICE_COOKIE_SECURE=true
+FRONTEND_URL=https://your-app.example.com
+PUBLIC_BASE_URL=https://your-api.example.com
+CORS_ORIGINS=https://your-app.example.com
+```
+
+Configure TLS/reverse proxy and an external S3-compatible storage profile as well.
+
+---
+
+## License
+
+Slime Core is distributed under the [MIT License](LICENSE.md).
+
+```text
+Copyright (c) 2026 Omar Akhmetov
+```

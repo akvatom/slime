@@ -2,7 +2,12 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.core.security import hash_password
 from app.models.core.user import User
+from app.models.core.employee_webapp_custom_section import EmployeeWebAppCustomSection
+from app.models.core.employee_webapp_session import EmployeeWebAppSession
 from app.models.core.file_storage import CoreFile
+from app.models.core.qr_login_session import QrLoginSession
+from app.models.core.telegram_account import TelegramAccount
+from app.models.core.telegram_link_session import TelegramLinkSession
 from app.models.core.trusted_device import TrustedDevice
 from app.models.core.user_security_settings import UserSecuritySettings
 from app.schemas.core.user import UserCreate, UserUpdate
@@ -113,7 +118,14 @@ class UserService:
     
 
     def _detach_or_delete_user_owned_rows(self, user_id: int) -> None:
-        """Remove or detach rows that point to users.id before deleting a user."""
+        """Remove or detach rows that point to users.id before deleting a user.
+
+        Some security/link tables contain sensitive user-bound data and should be
+        deleted together with the user. Historical/runtime rows that can remain
+        useful for diagnostics are detached by setting their nullable user FK to
+        NULL. This keeps DELETE /users/{id} from failing on FK constraints while
+        preserving non-sensitive history.
+        """
         self.db.query(UserSecuritySettings).filter(
             UserSecuritySettings.user_id == user_id,
         ).delete(synchronize_session=False)
@@ -121,6 +133,26 @@ class UserService:
         self.db.query(TrustedDevice).filter(
             TrustedDevice.user_id == user_id,
         ).delete(synchronize_session=False)
+
+        self.db.query(TelegramAccount).filter(
+            TelegramAccount.user_id == user_id,
+        ).delete(synchronize_session=False)
+
+        self.db.query(TelegramLinkSession).filter(
+            TelegramLinkSession.user_id == user_id,
+        ).delete(synchronize_session=False)
+
+        self.db.query(QrLoginSession).filter(
+            QrLoginSession.user_id == user_id,
+        ).update({QrLoginSession.user_id: None}, synchronize_session=False)
+
+        self.db.query(EmployeeWebAppSession).filter(
+            EmployeeWebAppSession.user_id == user_id,
+        ).update({EmployeeWebAppSession.user_id: None}, synchronize_session=False)
+
+        self.db.query(EmployeeWebAppCustomSection).filter(
+            EmployeeWebAppCustomSection.created_by_id == user_id,
+        ).update({EmployeeWebAppCustomSection.created_by_id: None}, synchronize_session=False)
 
         self.db.query(CoreFile).filter(
             CoreFile.created_by_user_id == user_id,

@@ -43,11 +43,12 @@ def read_group_json(
     consumer: str,
     count: int,
     block_ms: int,
+    start_id: str = ">",
 ) -> list[tuple[str, dict]]:
     rows = valkey_client.xreadgroup(
         groupname=group,
         consumername=consumer,
-        streams={stream: ">"},
+        streams={stream: start_id},
         count=count,
         block=block_ms,
     )

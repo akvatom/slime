@@ -4,6 +4,10 @@ import asyncio
 import logging
 
 from app.modules.core.alert_senders import send_alert_to_channel
+from app.core.db import SessionLocal
+from app.models.core.telegram_account import TelegramAccount
+from app.services.core.telegram_bot_service import TelegramBotService
+from app.services.core.telegram_sender import TelegramSender
 from app.core.config import settings
 from app.core.valkey_resilience import TRANSIENT_VALKEY_ERRORS, valkey_retry_delay
 from app.core.valkey_streams import (
@@ -17,6 +21,50 @@ from app.core.valkey_streams import (
 
 logger = logging.getLogger(__name__)
 
+
+def _send_system_telegram_user(target: dict, body: dict) -> None:
+    user_id = target.get("user_id")
+    text = (body.get("text") or "").strip()
+    if not user_id or not text:
+        return
+
+    db = SessionLocal()
+    try:
+        account = (
+            db.query(TelegramAccount)
+            .filter(
+                TelegramAccount.user_id == int(user_id),
+                TelegramAccount.is_verified.is_(True),
+                TelegramAccount.telegram_user_id.isnot(None),
+            )
+            .first()
+        )
+        if not account or not account.telegram_user_id:
+            return
+
+        service = TelegramBotService(db)
+        settings_row = service.get_settings_row()
+        if not settings_row.enabled:
+            return
+        bot_token = service.get_bot_token(settings_row)
+        if not bot_token:
+            return
+
+        result = TelegramSender.send_message(
+            chat_id=str(account.telegram_user_id),
+            text=text,
+            bot_token=bot_token,
+        )
+        if isinstance(result, dict) and result.get("ok") is False:
+            logger.warning(
+                "system_telegram_user_delivery_failed user_id=%s error=%s",
+                user_id,
+                result.get("description") or result,
+            )
+    finally:
+        db.close()
+
+
 notification_stream_worker_task: asyncio.Task | None = None
 
 
@@ -24,6 +72,10 @@ def handle_notification(payload: dict) -> None:
     channel = payload.get("channel")
     target = payload.get("target") or {}
     body = payload.get("payload") or {}
+
+    if channel == "system_telegram_user":
+        _send_system_telegram_user(target, body)
+        return
 
     if channel == "telegram":
         send_alert_to_channel(
@@ -44,6 +96,7 @@ def handle_notification(payload: dict) -> None:
     # Future:
     # channel == "websocket"
     # channel == "email"
+    # channel == "telegram_webapp"
 
 
 async def notification_stream_worker() -> None:

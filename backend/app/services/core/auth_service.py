@@ -40,6 +40,6 @@ class AuthService:
             "role_id": user.role_id,
             "role": role_name,
             "role_parent_id": user.role.parent_id if user.role else None,
+            "language": getattr(user, "language", None) or "ru",
             "flags": flags,
-            "language": user.language or "ru",
         }

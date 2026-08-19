@@ -1,3 +1,5 @@
+from datetime import UTC, datetime
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
@@ -6,6 +8,8 @@ from app.core.audit import audit_event
 from app.core.db import get_db
 from app.core.permissions_cache import get_user_permissions
 from app.core.security import hash_password, verify_password
+from app.models.core.employee_webapp_session import EmployeeWebAppSession
+from app.models.core.telegram_account import TelegramAccount
 from app.models.core.user import User
 from app.schemas.core.account import (
     AccountPasswordChangeRequest,
@@ -23,12 +27,45 @@ def get_account_security(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    flags = get_user_permissions(db, current_user)
+    geo_required = "geo_required" in flags
+    telegram_account = (
+        db.query(TelegramAccount)
+        .filter(
+            TelegramAccount.user_id == current_user.id,
+            TelegramAccount.is_verified.is_(True),
+        )
+        .first()
+    )
+
+    active_webapp_device_count = (
+        db.query(EmployeeWebAppSession)
+        .filter(
+            EmployeeWebAppSession.user_id == current_user.id,
+            EmployeeWebAppSession.scope == "employee_webapp",
+            EmployeeWebAppSession.status == "active",
+        )
+        .filter(
+            (EmployeeWebAppSession.expires_at.is_(None))
+            | (EmployeeWebAppSession.expires_at > datetime.now(UTC))
+        )
+        .count()
+    )
+
     return {
         "user_id": current_user.id,
         "username": current_user.username,
         "full_name": current_user.full_name,
         "role": current_user.role.name if current_user.role else None,
-        "flags": get_user_permissions(db, current_user),
+        "flags": flags,
+        "geo_required": geo_required,
+        "telegram_linked": bool(telegram_account),
+        "telegram_username": telegram_account.telegram_username if telegram_account else None,
+        "telegram_phone": telegram_account.phone_number if telegram_account else None,
+        "telegram_user_id": telegram_account.telegram_user_id if telegram_account else None,
+        "qr_login_available": bool(telegram_account),
+        "telegram_webapp_device_bound": active_webapp_device_count > 0,
+        "telegram_webapp_device_count": active_webapp_device_count,
     }
 
 
@@ -36,7 +73,7 @@ def get_account_security(
 def get_account_preferences(
     current_user: User = Depends(get_current_user),
 ):
-    return {"language": current_user.language or "ru"}
+    return {"language": getattr(current_user, "language", None) or "ru"}
 
 
 @router.put("/preferences", response_model=AccountPreferencesRead)
@@ -45,19 +82,17 @@ def update_account_preferences(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    old_language = current_user.language or "ru"
     current_user.language = data.language
     db.commit()
     db.refresh(current_user)
 
-    if old_language != data.language:
-        audit_event(
-            action="ACCOUNT_LANGUAGE_CHANGED",
-            entity_type="user",
-            entity_id=current_user.id,
-            entity_name=current_user.username,
-            metadata={"from": old_language, "to": data.language},
-        )
+    audit_event(
+        action="ACCOUNT_LANGUAGE_CHANGED",
+        entity_type="user",
+        entity_id=current_user.id,
+        entity_name=current_user.username,
+        metadata={"language": current_user.language},
+    )
 
     return {"language": current_user.language}
 

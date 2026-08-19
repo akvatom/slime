@@ -6,6 +6,7 @@ import Select from "../../../shared/ui/Select";
 import Switch from "../../../shared/ui/Switch";
 import TextInput from "../../../shared/ui/TextInput";
 import { FloatingAlerts } from "../../../shared/ui/Toast";
+import ModalActions from "../../../shared/ui/ModalActions";
 
 export default function UserModal({
     open,
@@ -182,7 +183,7 @@ export default function UserModal({
                     onDismissError={() => setValidationError("")}
                 />
 
-                <div className="modal-actions user-modal-actions">
+                <ModalActions className="user-modal-actions">
                     <Button type="submit" disabled={loading}>
                         {loading
                             ? (mode === "edit" ? "Сохранение..." : "Создание...")
@@ -192,7 +193,7 @@ export default function UserModal({
                     <Button type="button" variant="secondary" onClick={onClose}>
                         Отмена
                     </Button>
-                </div>
+                </ModalActions>
             </form>
         </Modal>
     );

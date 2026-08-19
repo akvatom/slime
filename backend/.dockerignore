@@ -8,3 +8,7 @@ venv
 .idea
 .vscode
 alembic/versions/__pycache__
+# Development-only Helpdesk benchmark harness; never ship in runtime images.
+app/modules/helpdesk/loadtest.py
+app/modules/helpdesk/loadtest_router.py
+cleanup_test_artifacts.py

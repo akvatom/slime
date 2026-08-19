@@ -15,6 +15,8 @@ import {
     getAlertRulesRequest,
     updateAlertRuleRequest,
 } from "../api";
+import Actions from "../../../shared/ui/Actions";
+import Table, { TableActions } from "../../../shared/ui/Table";
 
 export default function AlertsPage() {
     const [rules, setRules] = useState([]);
@@ -130,7 +132,7 @@ export default function AlertsPage() {
 
             <Card title="Alert rules">
                 <TableShell>
-                    <table className="table">
+                    <Table>
                         <thead>
                             <tr>
                                 <th>Включен</th>
@@ -183,16 +185,16 @@ export default function AlertsPage() {
                                         />
                                     </td>
                                     <td>
-                                        <div className="table-actions">
+                                        <TableActions>
                                             <Button onClick={() => saveRule(rule)}>
                                                 Сохранить
                                             </Button>
-                                        </div>
+                                        </TableActions>
                                     </td>
                                 </tr>
                             ))}
                         </tbody>
-                    </table>
+                    </Table>
                 </TableShell>
             </Card>
 
@@ -266,15 +268,15 @@ export default function AlertsPage() {
                         label="Активен"
                     />
 
-                    <div className="actions">
+                    <Actions>
                         <Button type="submit">Создать канал</Button>
-                    </div>
+                    </Actions>
                 </form>
             </Card>
 
             <Card title="Каналы">
                 <TableShell>
-                    <table className="table">
+                    <Table>
                         <thead>
                             <tr>
                                 <th>ID</th>
@@ -298,14 +300,14 @@ export default function AlertsPage() {
                                         </pre>
                                     </td>
                                     <td>
-                                        <div className="table-actions">
+                                        <TableActions>
                                             <Button
                                                 variant="danger"
                                                 onClick={() => deleteChannel(channel.id)}
                                             >
                                                 Удалить
                                             </Button>
-                                        </div>
+                                        </TableActions>
                                     </td>
                                 </tr>
                             ))}
@@ -316,7 +318,7 @@ export default function AlertsPage() {
                                 </tr>
                             )}
                         </tbody>
-                    </table>
+                    </Table>
                 </TableShell>
             </Card>
         </Page>

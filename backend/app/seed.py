@@ -13,7 +13,7 @@ from app.services.core.rate_limit_whitelist_service import RateLimitWhitelistSer
 from app.services.core.alert_service import AlertService
 
 
-ADMIN_ROLE_EXCLUDED_FLAG_CODES = frozenset()
+ADMIN_ROLE_EXCLUDED_FLAG_CODES = frozenset({"geo_required"})
 
 
 def get_all_declared_flags() -> list[dict]:
@@ -132,7 +132,7 @@ def seed_admin_user(db: Session, role: Role) -> User:
         user = User(
             full_name="Administrator",
             username="admin",
-            password_hash=hash_password("admin"),
+            password_hash=hash_password("admin123"),
             is_active=True,
             role_id=role.id,
         )
@@ -209,7 +209,7 @@ def main():
 
         print("Seed completed successfully")
         print(f"Admin username: {user.username}")
-        print("Admin password: admin (only if admin was created now)")
+        print("Admin password: admin123 (only if admin was created now)")
 
         if warnings:
             print("\nWarnings:")

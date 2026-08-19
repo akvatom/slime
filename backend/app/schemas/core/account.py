@@ -1,5 +1,3 @@
-from typing import Literal
-
 from pydantic import BaseModel, Field
 
 
@@ -10,6 +8,16 @@ class AccountSecurityRead(BaseModel):
     role: str | None = None
     flags: list[str]
 
+    geo_required: bool
+    telegram_linked: bool = False
+    telegram_username: str | None = None
+    telegram_phone: str | None = None
+    telegram_user_id: str | None = None
+
+    qr_login_available: bool = False
+    telegram_webapp_device_bound: bool = False
+    telegram_webapp_device_count: int = 0
+
 
 class AccountPasswordChangeRequest(BaseModel):
     current_password: str = Field(min_length=1)
@@ -17,9 +25,9 @@ class AccountPasswordChangeRequest(BaseModel):
     otp_code: str = Field(min_length=1, max_length=128)
 
 
-class AccountPreferencesRead(BaseModel):
-    language: Literal["ru", "en"]
-
-
 class AccountPreferencesUpdate(BaseModel):
-    language: Literal["ru", "en"]
+    language: str = Field(pattern="^(ru|en)$")
+
+
+class AccountPreferencesRead(BaseModel):
+    language: str

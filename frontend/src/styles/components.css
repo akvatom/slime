@@ -1269,7 +1269,9 @@
 }
 
 /* slime53: status colors follow the current accent palette. */
-.badge-success {
+.badge-success,
+.audit-status-success,
+.live-status-connected {
     color: color-mix(in srgb, var(--accent) 84%, var(--text-on-dark));
     background:
         radial-gradient(circle at 22% 18%, color-mix(in srgb, var(--accent) 22%, rgba(255,255,255,0.08)), transparent 58%),
@@ -1281,6 +1283,9 @@
         inset 0 1px 0 rgba(255,255,255,0.08);
 }
 
+.audit-status-error,
+.live-status-disconnected,
+.live-status-error,
 .badge-danger,
 .badge-error {
     color: color-mix(in srgb, var(--accent-inverse) 84%, var(--text-on-dark));
@@ -1294,7 +1299,12 @@
         inset 0 1px 0 rgba(255,255,255,0.08);
 }
 
-.badge-warning {
+.badge-warning,
+.audit-status-warning,
+.live-status-disabled,
+.constructor-unsaved-pill,
+.constructor-validation-item-warning,
+.ewc-form-warning {
     color: var(--text-on-dark-soft);
     background: color-mix(in srgb, var(--surface-2) 62%, var(--surface));
     border-color: color-mix(in srgb, var(--text-on-dark-soft) 16%, var(--border-light));

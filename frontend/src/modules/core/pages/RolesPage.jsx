@@ -16,6 +16,11 @@ import RoleModal from "../components/RoleModal";
 import RoleHierarchyEditor from "../components/RoleHierarchyEditor";
 import LoadingLogo from "../../../shared/ui/LoadingLogo";
 import { useAuth } from "../../../app/auth";
+import StatsGrid from "../../../shared/ui/StatsGrid";
+import StatCard, { StatLabel, StatValue } from "../../../shared/ui/StatCard";
+import Badge from "../../../shared/ui/Badge";
+import BadgeList from "../../../shared/ui/BadgeList";
+import Table, { TableActions } from "../../../shared/ui/Table";
 
 function stringToHslColor(value) {
     let hash = 0;
@@ -156,12 +161,12 @@ export default function RolesPage() {
             }
         >
             <Card title="Сводка">
-                <div className="stats-grid stats-grid-single">
-                    <div className="stat-card">
-                        <div className="stat-label">Ролей в доступном поддереве</div>
-                        <div className="stat-value">{rolesCount}</div>
-                    </div>
-                </div>
+                <StatsGrid className="stats-grid-single">
+                    <StatCard>
+                        <StatLabel>Ролей в доступном поддереве</StatLabel>
+                        <StatValue>{rolesCount}</StatValue>
+                    </StatCard>
+                </StatsGrid>
             </Card>
 
             <div className="role-page-tabs" role="tablist" aria-label="Разделы ролей">
@@ -188,7 +193,7 @@ export default function RolesPage() {
                     {loading ? (
                         <LoadingLogo inline label="Загрузка ролей" />
                     ) : (
-                        <table className="table">
+                        <Table>
                             <thead>
                                 <tr>
                                     <th>ID</th>
@@ -206,21 +211,21 @@ export default function RolesPage() {
                                         <td>{role.id}</td>
                                         <td>
                                             {role.name}
-                                            {role.is_actor_role ? <span className="badge role-self-badge">Ваша роль</span> : null}
+                                            {role.is_actor_role ? <Badge className="role-self-badge">Ваша роль</Badge> : null}
                                         </td>
                                         <td>{role.parent_name || "Корневая роль"}</td>
                                         <td>{role.description || "-"}</td>
                                         <td>
                                             {role.flags?.length ? (
-                                                <div className="badge-list">
+                                                <BadgeList>
                                                     {role.flags.map((flag) => {
                                                         const owner = flag.module || flag.source || "core";
                                                         const colors = stringToHslColor(owner);
 
                                                         return (
-                                                            <span
+                                                            <Badge
                                                                 key={flag.id}
-                                                                className="badge"
+                                                                
                                                                 style={{
                                                                     background: colors.badgeBg,
                                                                     color: colors.badgeText,
@@ -229,10 +234,10 @@ export default function RolesPage() {
                                                             >
                                                                 {flag.code}
                                                                 {flag.module_title ? ` · ${flag.module_title}` : ""}
-                                                            </span>
+                                                            </Badge>
                                                         );
                                                     })}
-                                                </div>
+                                                </BadgeList>
                                             ) : (
                                                 "-"
                                             )}
@@ -241,7 +246,7 @@ export default function RolesPage() {
                                         {canCreateRoles && (
                                             <td>
                                                 {role.can_manage ? (
-                                                    <div className="table-actions">
+                                                    <TableActions>
                                                         <Button
                                                             variant="secondary"
                                                             onClick={() => handleOpenEdit(role)}
@@ -255,7 +260,7 @@ export default function RolesPage() {
                                                         >
                                                             Удалить
                                                         </Button>
-                                                    </div>
+                                                    </TableActions>
                                                 ) : (
                                                     <span className="text-muted">Собственная роль</span>
                                                 )}
@@ -264,7 +269,7 @@ export default function RolesPage() {
                                     </tr>
                                 ))}
                             </tbody>
-                        </table>
+                        </Table>
                     )}
                 </TableShell>
             ) : (

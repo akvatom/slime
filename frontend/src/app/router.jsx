@@ -4,6 +4,7 @@ import { useAuth } from "./auth";
 import LoadingLogo from "../shared/ui/LoadingLogo";
 
 const LoginPage = lazy(() => import("./pages/LoginPage"));
+const EmployeeWebAppRuntimePage = lazy(() => import("../modules/core/pages/EmployeeWebAppRuntimePage"));
 const ProtectedApp = lazy(() => import("./ProtectedApp"));
 
 function RouteFallback({ full = false }) {
@@ -34,6 +35,14 @@ function GuestRoute() {
 
 const router = createBrowserRouter([
     {
+        path: "/employee-webapp",
+        element: (
+            <Suspense fallback={<RouteFallback full />}>
+                <EmployeeWebAppRuntimePage />
+            </Suspense>
+        ),
+    },
+    {
         element: <GuestRoute />,
         children: [
             {
@@ -46,7 +55,10 @@ const router = createBrowserRouter([
             },
         ],
     },
-    {path: "*", element: <ProtectedRoute />},
+    {
+        path: "*",
+        element: <ProtectedRoute />,
+    },
 ]);
 
 export default router;

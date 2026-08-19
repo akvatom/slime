@@ -12,6 +12,17 @@ function RouteFallback({ full = false }) {
     return <LoadingLogo full={full} inline={!full} />;
 }
 
+function routeHasAccess(route, hasFlag) {
+    if (!route) return false;
+    if (route.requiredFlag && !hasFlag(route.requiredFlag)) return false;
+    if (Array.isArray(route.requiredAllFlags) && route.requiredAllFlags.length
+        && !route.requiredAllFlags.every((flag) => hasFlag(flag))) return false;
+    if (Array.isArray(route.requiredAnyFlags) && route.requiredAnyFlags.length) {
+        return route.requiredAnyFlags.some((flag) => hasFlag(flag));
+    }
+    return true;
+}
+
 function getModuleRoutes(modules) {
     const routes = [];
 
@@ -98,7 +109,7 @@ export default function ProtectedApp() {
         content = <DashboardPage />;
     } else if (!activeRoute) {
         content = <NotFoundPage />;
-    } else if (activeRoute.requiredFlag && !hasFlag(activeRoute.requiredFlag)) {
+    } else if (!routeHasAccess(activeRoute, hasFlag)) {
         content = <ForbiddenPage />;
     } else {
         const Component = activeRoute.component;

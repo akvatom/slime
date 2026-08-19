@@ -3,7 +3,7 @@ import { triggerSlimeSplash } from "./slimeSplash";
 
 const MODAL_EXIT_MS = 260;
 
-export default function Modal({ open, title, onClose, children, closeOnBackdrop = true }) {
+export default function Modal({ open, title, onClose, children, footer = null, closeOnBackdrop = true }) {
     const [rendered, setRendered] = useState(Boolean(open));
     const [closing, setClosing] = useState(false);
     const closeTimerRef = useRef(null);
@@ -126,6 +126,12 @@ export default function Modal({ open, title, onClose, children, closeOnBackdrop 
                     <div className="modal-body">
                         {children}
                     </div>
+
+                    {footer && (
+                        <div className="modal-footer">
+                            {footer}
+                        </div>
+                    )}
                 </div>
             </div>
         </div>

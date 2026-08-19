@@ -14,6 +14,9 @@ import Button from "../../../shared/ui/Button";
 import TableShell from "../../../shared/ui/TableShell";
 import UserModal from "../components/UserModal";
 import LoadingLogo from "../../../shared/ui/LoadingLogo";
+import StatsGrid from "../../../shared/ui/StatsGrid";
+import StatCard, { StatLabel, StatValue } from "../../../shared/ui/StatCard";
+import Table, { TableActions } from "../../../shared/ui/Table";
 
 export default function UsersPage() {
     const { hasFlag, user: currentUser } = useAuth();
@@ -155,12 +158,12 @@ export default function UsersPage() {
             }
         >
             <Card title="Сводка">
-                <div className="stats-grid stats-grid-single">
-                    <div className="stat-card">
-                        <div className="stat-label">Количество пользователей</div>
-                        <div className="stat-value">{usersCount}</div>
-                    </div>
-                </div>
+                <StatsGrid className="stats-grid-single">
+                    <StatCard>
+                        <StatLabel>Количество пользователей</StatLabel>
+                        <StatValue>{usersCount}</StatValue>
+                    </StatCard>
+                </StatsGrid>
             </Card>
 
             <FloatingAlerts error={error} onDismissError={() => setError("")} />
@@ -169,7 +172,7 @@ export default function UsersPage() {
                 {loading ? (
                     <LoadingLogo inline label="Загрузка пользователей" />
                 ) : (
-                    <table className="table">
+                    <Table>
                         <thead>
                             <tr>
                                 <th>ID</th>
@@ -195,7 +198,7 @@ export default function UsersPage() {
                                         {hasFlag("users_edit") && (
                                             <td>
                                                 {manageable ? (
-                                                    <div className="table-actions">
+                                                    <TableActions>
                                                         <Button
                                                             variant="secondary"
                                                             onClick={() => handleOpenEdit(target)}
@@ -209,7 +212,7 @@ export default function UsersPage() {
                                                         >
                                                             Удалить
                                                         </Button>
-                                                    </div>
+                                                    </TableActions>
                                                 ) : (
                                                     <span className="text-muted">Недоступно по иерархии</span>
                                                 )}
@@ -219,7 +222,7 @@ export default function UsersPage() {
                                 );
                             })}
                         </tbody>
-                    </table>
+                    </Table>
                 )}
             </TableShell>
 

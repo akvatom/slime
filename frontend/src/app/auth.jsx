@@ -15,7 +15,7 @@ export function AuthProvider({ children }) {
     const [user, setUser] = useState(null);
     const [isLoading, setIsLoading] = useState(true);
 
-    async function loadCurrentUser() {
+    async function refreshCurrentUser() {
         const token = localStorage.getItem("access_token");
 
         if (!token) {
@@ -79,10 +79,11 @@ export function AuthProvider({ children }) {
         login,
         logout,
         hasFlag,
+        refreshCurrentUser,
     }), [user, isLoading]);
 
     useEffect(() => {
-        loadCurrentUser();
+        refreshCurrentUser();
     }, []);
 
     useEffect(() => {

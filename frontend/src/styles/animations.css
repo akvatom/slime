@@ -162,6 +162,12 @@
     }
 }
 
+@keyframes constructor-edge-flow {
+    to {
+        stroke-dashoffset: -28;
+    }
+}
+
 .slime-interactive,
 .btn,
 .sidebar-toggle,
@@ -172,8 +178,12 @@
 .notification-mark-all,
 .tab-button,
 .accent-option,
+.constructor-canvas-toolbar button,
+.login-method-toggle button,
+.login-qr-action,
 .custom-select-trigger,
 .custom-select-option,
+.constructor-variable-chip,
 .role-flag-group-toggle {
     position: relative;
     overflow: hidden;
@@ -190,8 +200,12 @@
 .notification-mark-all::after,
 .tab-button::after,
 .accent-option::after,
+.constructor-canvas-toolbar button::after,
+.login-method-toggle button::after,
+.login-qr-action::after,
 .custom-select-trigger::after,
 .custom-select-option::after,
+.constructor-variable-chip::after,
 .role-flag-group-toggle::after {
     content: "";
     position: absolute;
@@ -217,8 +231,12 @@
 .notification-mark-all:active::after,
 .tab-button:active::after,
 .accent-option:active::after,
+.constructor-canvas-toolbar button:active::after,
+.login-method-toggle button:active::after,
+.login-qr-action:active::after,
 .custom-select-trigger:active::after,
 .custom-select-option:active::after,
+.constructor-variable-chip:active::after,
 .role-flag-group-toggle:active::after {
     animation: slime-splash 0.54s ease-out;
 }
@@ -231,8 +249,11 @@
 .notification-close:hover,
 .notification-mark-all:hover,
 .tab-button:hover,
+.constructor-canvas-toolbar button:hover,
+.login-qr-action:not(:disabled):hover,
 .custom-select-trigger:hover,
 .custom-select-option:hover,
+.constructor-variable-chip:hover,
 .role-flag-group-toggle:hover {
     background-image:
         linear-gradient(115deg, transparent 0%, color-mix(in srgb, var(--accent) 16%, transparent) 38%, transparent 72%);

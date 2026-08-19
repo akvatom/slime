@@ -19,7 +19,7 @@ router = APIRouter(prefix="/credentials", tags=["credentials"])
 @router.get("", response_model=list[CredentialOut])
 def list_credentials(
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_flag("credentials_manage")),
+    current_user: User = Depends(require_flag("constructor_manage")),
 ):
     return [
         CredentialService.mask(credential)
@@ -31,7 +31,7 @@ def list_credentials(
 def create_credential(
     payload: CredentialCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_flag("credentials_manage")),
+    current_user: User = Depends(require_flag("constructor_manage")),
 ):
     try:
         credential = CredentialService.create(
@@ -55,7 +55,7 @@ def update_credential(
     credential_key: str,
     payload: CredentialUpdate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_flag("credentials_manage")),
+    current_user: User = Depends(require_flag("constructor_manage")),
 ):
     credential = CredentialService.get_by_key(db, credential_key)
 
@@ -78,7 +78,7 @@ def update_credential(
 def delete_credential(
     credential_key: str,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_flag("credentials_manage")),
+    current_user: User = Depends(require_flag("constructor_manage")),
 ):
     credential = CredentialService.get_by_key(db, credential_key)
 

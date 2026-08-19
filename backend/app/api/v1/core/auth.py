@@ -1,8 +1,9 @@
-from fastapi import APIRouter, Depends, HTTPException, Request, status, Response
+import asyncio
+from fastapi import APIRouter, Depends, HTTPException, Request, status, Response, WebSocket, WebSocketDisconnect
 from sqlalchemy.orm import Session, joinedload
 
 from app.api.deps import get_current_user
-from app.core.db import get_db
+from app.core.db import SessionLocal, get_db
 from app.core.config import settings
 from app.core.permissions import require_flag
 from app.core.permissions_cache import get_user_permissions
@@ -15,11 +16,14 @@ from app.schemas.core.auth import (
     LoginRequest,
     RefreshRequest,
     TokenPair,
+    QrLoginStartRead,
+    QrLoginStatusRead,
 )
 from app.schemas.core.user import CurrentUser
 from app.services.core.auth_service import AuthService
 from app.services.core.valkey_token_service import ValkeyTokenService
 from app.services.core.user_service import UserService
+from app.services.core.qr_login_service import QrLoginService
 from app.core.audit import audit_event
 from app.services.core.two_factor_service import TwoFactorService
 from app.services.core.trusted_device_service import (
@@ -28,6 +32,146 @@ from app.services.core.trusted_device_service import (
 )
 
 router = APIRouter()
+
+
+@router.post("/qr/start", response_model=QrLoginStartRead)
+def start_qr_login(
+    request: Request,
+    db: Session = Depends(get_db),
+):
+    return QrLoginService(db).create_challenge(request)
+
+
+def _qr_pending_payload(qr_session):
+    return {
+        "status": qr_session.status,
+        "expires_at": qr_session.expires_at.isoformat() if qr_session.expires_at else None,
+    }
+
+
+def _issue_qr_login_payload(qr_session, user: User, *, ip_address: str | None, user_agent: str | None):
+    token_service = ValkeyTokenService()
+    session_id, refresh_token = token_service.issue_session(
+        user=user,
+        ip_address=ip_address,
+        user_agent=user_agent,
+        auth_method="qr_login",
+        login_source="telegram_webapp",
+        metadata={
+            "qr_session_id": qr_session.id,
+            "approved_by_telegram_user_id": qr_session.approved_by_telegram_user_id,
+            "approval_metadata": qr_session.approval_metadata_json or {},
+        },
+    )
+
+    access_token = create_access_token(
+        subject=str(user.id),
+        session_id=session_id,
+        role=user.role.name if user.role else None,
+        username=user.username,
+    )
+
+    audit_event(
+        action="QR_LOGIN_SUCCESS",
+        entity_type="user",
+        entity_id=user.id,
+        entity_name=user.username,
+        metadata={
+            "qr_session_id": qr_session.id,
+            "auth_method": "qr_login",
+            "login_source": "telegram_webapp",
+            "approval_metadata": qr_session.approval_metadata_json or {},
+        },
+    )
+
+    return {
+        "status": "approved",
+        "expires_at": qr_session.expires_at.isoformat() if qr_session.expires_at else None,
+        "access_token": access_token,
+        "refresh_token": refresh_token,
+        "token_type": "bearer",
+        "user_id": user.id,
+    }
+
+
+@router.get("/qr/status/{code}", response_model=QrLoginStatusRead)
+def get_qr_login_status(
+    code: str,
+    request: Request,
+    db: Session = Depends(get_db),
+):
+    qr_service = QrLoginService(db)
+    qr_session, user = qr_service.consume_if_approved(code)
+
+    if not user:
+        return _qr_pending_payload(qr_session)
+
+    return _issue_qr_login_payload(
+        qr_session,
+        user,
+        ip_address=request.client.host if request.client else None,
+        user_agent=request.headers.get("user-agent"),
+    )
+
+
+@router.websocket("/qr/ws/{code}")
+async def qr_login_ws(websocket: WebSocket, code: str):
+    await websocket.accept()
+    db = SessionLocal()
+
+    try:
+        await websocket.send_json({"type": "connected", "status": "watching"})
+
+        while True:
+            qr_service = QrLoginService(db)
+
+            try:
+                qr_session = qr_service.get_session(code)
+
+                if not qr_session:
+                    await websocket.send_json({"type": "status", "status": "missing"})
+                    await websocket.close(code=1008)
+                    return
+
+                qr_service.expire_if_needed(qr_session)
+                db.refresh(qr_session)
+
+                if qr_session.status == "approved":
+                    qr_session, user = qr_service.consume_if_approved(code)
+
+                    if user:
+                        payload = _issue_qr_login_payload(
+                            qr_session,
+                            user,
+                            ip_address=websocket.client.host if websocket.client else None,
+                            user_agent=websocket.headers.get("user-agent"),
+                        )
+                        await websocket.send_json({"type": "approved", **payload})
+                        await websocket.close(code=1000)
+                        return
+
+                await websocket.send_json({"type": "status", **_qr_pending_payload(qr_session)})
+
+                if qr_session.status in {"expired", "used", "cancelled"}:
+                    await websocket.close(code=1000)
+                    return
+
+            except HTTPException as exc:
+                await websocket.send_json({"type": "error", "status": "error", "detail": exc.detail})
+                await websocket.close(code=1008)
+                return
+
+            try:
+                message = await asyncio.wait_for(websocket.receive_text(), timeout=1.0)
+                if message == "ping":
+                    await websocket.send_json({"type": "pong"})
+            except asyncio.TimeoutError:
+                continue
+
+    except WebSocketDisconnect:
+        return
+    finally:
+        db.close()
 
 
 @router.post("/login", response_model=TokenPair)

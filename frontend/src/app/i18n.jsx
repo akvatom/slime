@@ -1,8 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "./auth";
-import { apiRequest } from "../shared/api/client";
-import Button from "../shared/ui/Button";
-import "./i18n.css";
+import { updateAccountPreferencesRequest } from "../modules/core/api";
 
 export const SUPPORTED_LANGUAGES = [
     { value: "ru", label: "Русский", short: "RU", intl: "ru-RU" },
@@ -74,7 +72,7 @@ function translatePreservingWhitespace(language, value) {
 
 const I18nContext = createContext(null);
 
-registerTranslations("en", {
+const BASE_EN = {
     "Закрыть": "Close",
     "Отмена": "Cancel",
     "Подтвердить": "Confirm",
@@ -96,27 +94,45 @@ registerTranslations("en", {
     "Описание": "Description",
     "Комментарий": "Comment",
     "Причина": "Reason",
+    "Сотрудник": "Employee",
     "Роль": "Role",
     "Статус": "Status",
     "Активен": "Active",
     "Отклонить": "Reject",
     "Одобрить": "Approve",
+    "Одобрено": "Approved",
+    "Отклонено": "Rejected",
     "Включено": "Enabled",
     "Выключено": "Disabled",
     "Уведомления": "Notifications",
     "Уведомлений нет": "No notifications",
     "Прочитать все": "Mark all as read",
+    "Ссылки разработчика": "Developer links",
     "Развернуть меню": "Expand menu",
     "Свернуть меню": "Collapse menu",
+    "Метод входа": "Sign-in method",
+    "Введите код из Authenticator app": "Enter the code from your Authenticator app",
+    "Не удалось создать QR login": "Could not create QR login",
+    "Создать QR": "Create QR",
+    "QR истёк — создать новый": "QR expired — create a new one",
+    "QR активен — жду сканирования": "QR is active — waiting for scan",
+    "Дождись завершения QR-таймера": "Wait until the QR timer finishes",
+    "QR авторизация": "QR sign-in",
+    "Вход через привязанный Telegram Employee WebApp.": "Sign in through the linked Telegram Employee WebApp.",
+    "Код появится здесь": "The code will appear here",
+    "истёк": "expired",
     "Подтверждение входа": "Sign-in confirmation",
     "Логин и пароль": "Username and password",
-    "Введите код из Authenticator app": "Enter the code from your Authenticator app",
-    "Введите код 2FA или backup code.": "Enter a 2FA or backup code.",
-    "Вход в Slime Core через сайт.": "Sign in to Slime Core through the website.",
+    "Введи код 2FA, чтобы завершить вход.": "Enter the 2FA code to finish signing in.",
+    "Обычный вход администратора или сотрудника через сайт.": "Standard administrator or employee sign-in through the website.",
     "2FA или backup code": "2FA or backup code",
-    "Запомнить доверенное устройство": "Remember this trusted device",
-    "Вход...": "Signing in...",
-    "Войти": "Sign in",
+    "Запомнить это устройство на 30 дней": "Remember this device for 30 days",
+    "Язык": "Language",
+    "Язык интерфейса": "Interface language",
+    "Русский": "Russian",
+    "Английский": "English",
+    "Изменение языка применяется сразу и сохраняется в аккаунте.": "The language changes immediately and is saved to your account.",
+    "123456 или abcd1234-ef567890": "123456 or abcd1234-ef567890",
     "Нет доступа": "Access denied",
     "У вашей роли нет прав для просмотра этой страницы.": "Your role does not have permission to view this page.",
     "Страница не найдена": "Page not found",
@@ -124,28 +140,63 @@ registerTranslations("en", {
     "Ошибка сервера": "Server error",
     "Что-то пошло не так. Попробуйте обновить страницу.": "Something went wrong. Try refreshing the page.",
     "На главную": "Go home",
+    "Предыдущий месяц": "Previous month",
+    "Следующий месяц": "Next month",
+    "Время": "Time",
+    "Часы": "Hours",
+    "Минуты": "Minutes",
+    "Уведомление": "Notification",
+    "непрочитанных": "unread",
+
     "Январь": "January", "Февраль": "February", "Март": "March", "Апрель": "April",
     "Май": "May", "Июнь": "June", "Июль": "July", "Август": "August",
     "Сентябрь": "September", "Октябрь": "October", "Ноябрь": "November", "Декабрь": "December",
     "Пн": "Mon", "Вт": "Tue", "Ср": "Wed", "Чт": "Thu", "Пт": "Fri", "Сб": "Sat", "Вс": "Sun",
-});
+    "дд.мм.гггг": "mm/dd/yyyy",
+    "дд.мм.гггг --:--": "mm/dd/yyyy --:--",
+};
 
 registerTranslations("ru", {
     "Login failed": "Ошибка входа",
+    "Signing in...": "Выполняется вход...",
+    "QR WebSocket connection failed": "Ошибка подключения QR WebSocket",
+    "Request failed": "Ошибка запроса",
+    "UI error:": "Ошибка интерфейса:",
     "Logout": "Выйти",
-    "Username": "Логин",
-    "Password": "Пароль",
-    "Dashboard": "Главная",
-    "Overview of notifications, appearance and global interface effects": "Сводка уведомлений, внешнего вида и глобальных эффектов интерфейса",
+    "Sign in": "Войти",
+    "Sign in to continue": "Войдите, чтобы продолжить",
+    "Based on Slime Core": "На базе Slime Core",
+    "Login": "Войти",
+    "Form": "Форма",
+    "Audit": "Аудит",
+    "Constructor": "Конструктор",
+    "Constructor Registry": "Реестр конструктора",
+    "Transport Layers": "Транспортные слои",
+    "Telegram Transport": "Telegram транспорт",
+    "Demo": "Демо",
     "Rate limits": "Лимиты запросов",
     "Alerts": "Оповещения",
+    "System Telegram Bot": "Системный Telegram-бот",
     "Streams": "Потоки",
-    "Request failed": "Ошибка запроса",
-    "Unknown error": "Неизвестная ошибка",
 });
-
+registerTranslations("en", { ...BASE_EN,
+    "Logout": "Logout",
+    "Ядро": "Core",
+    "Мой аккаунт": "My account",
+    "Пользователи": "Users",
+    "Роли": "Roles",
+    "Флаги": "Flags",
+    "Сессии": "Sessions",
+    "Справочник": "Reference",
+});
 registerTranslationPatterns("en", [
     { pattern: /^(\d+) непрочитанных$/, replace: (m) => `${m[1]} unread` },
+    { pattern: /^(\d+) мин$/, replace: (m) => `${m[1]} min` },
+    { pattern: /^(\d+) ч$/, replace: (m) => `${m[1]} h` },
+    { pattern: /^(\d+) ч (\d+) мин$/, replace: (m) => `${m[1]} h ${m[2]} min` },
+    { pattern: /^Смены · (.+)$/, replace: (m) => `Shifts · ${m[1]}` },
+    { pattern: /^Рабочее время · (.+)$/, replace: (m) => `Work time · ${m[1]}` },
+    { pattern: /^Загрузка: (.+)$/, replace: (m) => `Loading: ${m[1]}` },
 ]);
 
 function getInitialLanguage() {
@@ -158,27 +209,8 @@ function getInitialLanguage() {
     return normalizeLanguage(navigator.language || DEFAULT_LANGUAGE);
 }
 
-function LanguageSwitcher({ language, setLanguage }) {
-    return (
-        <div className="i18n-language-switcher" aria-label={language === "en" ? "Interface language" : "Язык интерфейса"}>
-            {SUPPORTED_LANGUAGES.map((item) => (
-                <Button
-                    key={item.value}
-                    variant="secondary"
-                    className={language === item.value ? "is-active" : ""}
-                    aria-pressed={language === item.value}
-                    title={item.label}
-                    onClick={() => setLanguage(item.value)}
-                >
-                    {item.short}
-                </Button>
-            ))}
-        </div>
-    );
-}
-
 export function I18nProvider({ children }) {
-    const { user, isAuthenticated } = useAuth();
+    const { user, isAuthenticated, refreshCurrentUser } = useAuth();
     const [language, setLanguageState] = useState(getInitialLanguage);
     const [registryVersion, setRegistryVersion] = useState(0);
     const applyingRef = useRef(false);
@@ -215,15 +247,13 @@ export function I18nProvider({ children }) {
         if (options.persistRemote === false || !isAuthenticated) return next;
 
         try {
-            await apiRequest("/account/preferences", {
-                method: "PUT",
-                body: JSON.stringify({ language: next }),
-            });
+            await updateAccountPreferencesRequest({ language: next });
+            await refreshCurrentUser?.();
         } catch {
-            // Keep the local language usable even if remote persistence is temporarily unavailable.
+            // Local language still remains usable if the preference endpoint is temporarily unavailable.
         }
         return next;
-    }, [isAuthenticated]);
+    }, [isAuthenticated, refreshCurrentUser]);
 
     useLayoutEffect(() => {
         const textMeta = textMetaRef.current;
@@ -311,12 +341,7 @@ export function I18nProvider({ children }) {
         translateText,
     }), [language, setLanguage, t, translateText]);
 
-    return (
-        <I18nContext.Provider value={value}>
-            {children}
-            <LanguageSwitcher language={language} setLanguage={setLanguage} />
-        </I18nContext.Provider>
-    );
+    return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
 }
 
 export function useI18n() {

@@ -1,25 +1,25 @@
 import React from "react";
 import { Link } from "react-router-dom";
 import Button from "../../../shared/ui/Button";
+import Actions from "../../../shared/ui/Actions";
+import ErrorState from "../../../shared/ui/ErrorState";
 
 export default function ServerErrorPage() {
     return (
-        <div className="error-page">
-            <div className="error-card">
-                <div className="error-code">500</div>
-                <h1>Ошибка сервера</h1>
-                <p>Что-то пошло не так. Попробуйте обновить страницу.</p>
+        <ErrorState
+            code="500"
+            title="Ошибка сервера"
+            description="Что-то пошло не так. Попробуйте обновить страницу."
+        >
+            <Actions>
+                <Button onClick={() => window.location.reload()}>
+                    Обновить
+                </Button>
 
-                <div className="actions">
-                    <Button onClick={() => window.location.reload()}>
-                        Обновить
-                    </Button>
-
-                    <Link to="/">
-                        <Button variant="secondary">На главную</Button>
-                    </Link>
-                </div>
-            </div>
-        </div>
+                <Link to="/">
+                    <Button variant="secondary">На главную</Button>
+                </Link>
+            </Actions>
+        </ErrorState>
     );
 }

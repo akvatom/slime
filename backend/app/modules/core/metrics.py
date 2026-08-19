@@ -2,20 +2,30 @@ from datetime import UTC, datetime, timedelta
 
 from app.core.clickhouse import get_clickhouse_client
 from app.core.config import settings
-from app.core.valkey_streams import stream_key, xadd_json
+from app.core.valkey_stream_buffer import BufferedValkeyStreamWriter
+from app.core.valkey_streams import stream_key
 from app.modules.core.metrics_queue import enqueue_metric
+
+
+_metrics_stream_writer = BufferedValkeyStreamWriter(
+    name="metrics",
+    stream=stream_key(settings.VALKEY_STREAM_METRICS_KEY),
+    max_len=settings.VALKEY_STREAM_METRICS_MAX_LEN,
+    queue_size=settings.VALKEY_STREAM_PRODUCER_QUEUE_SIZE,
+    batch_size=max(1, settings.VALKEY_STREAM_METRICS_BATCH_SIZE),
+    flush_ms=settings.VALKEY_STREAM_PRODUCER_FLUSH_MS,
+)
 
 
 def now_utc() -> datetime:
     return datetime.now(UTC)
 
+
 def emit_metric(payload: dict) -> None:
     if settings.METRICS_TRANSPORT == "valkey_stream":
-        xadd_json(
-            stream_key(settings.VALKEY_STREAM_METRICS_KEY),
-            payload,
-            max_len=settings.VALKEY_STREAM_METRICS_MAX_LEN,
-        )
+        # Never perform synchronous Valkey network I/O on the ASGI event loop.
+        # The background producer batches metrics into XADD pipelines.
+        _metrics_stream_writer.enqueue(payload)
         return
 
     enqueue_metric(
@@ -23,6 +33,7 @@ def emit_metric(payload: dict) -> None:
         value=payload.get("value", 1),
         tags=payload.get("tags") or {},
     )
+
 
 def incr_metric(
     name: str,
