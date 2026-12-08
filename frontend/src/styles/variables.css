@@ -137,6 +137,16 @@
     /* Controls */
     --control-height: 42px;
     --button-height: 40px;
+
+    /* Compatibility aliases for existing consumers; resolve against the active theme. */
+    --accent-soft: color-mix(in srgb, var(--accent) 16%, transparent);
+    --border-color: var(--border);
+    --card-bg: var(--surface);
+    --surface-color: var(--surface);
+    --muted: var(--text-muted);
+    --primary-border-30: color-mix(in srgb, var(--accent) 30%, transparent);
+    --shadow-sm: var(--shadow-soft);
+    --transition: var(--transition-fast);
 }
 
 
@@ -159,7 +169,14 @@
     --text-soft: rgba(15, 23, 42, 0.68);
     --text-on-dark: #0f172a;
     --text-on-dark-soft: rgba(15, 23, 42, 0.68);
-    --text-placeholder: rgba(15, 23, 42, 0.38);
+    --text-placeholder: #536174;
+    --text-muted: #536174;
+    --text-nested: #334155;
+    --text-link: #1e293b;
+    --text-hover: #1e293b;
+    --text-active: #0f172a;
+    --success-text: #166534;
+    --warning-text: #854d0e;
 
     --border: rgba(15, 23, 42, 0.12);
     --border-light: rgba(15, 23, 42, 0.12);

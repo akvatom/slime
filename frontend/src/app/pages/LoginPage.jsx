@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 import { QRCodeSVG } from "qrcode.react";
+import { articleLoginTarget } from "../../shared/navigation/articleLinks";
 import { useAuth } from "../auth";
 import { useI18n } from "../i18n";
 import { branding } from "../branding";
@@ -11,12 +12,15 @@ import TextInput from "../../shared/ui/TextInput";
 import { FloatingAlerts } from "../../shared/ui/Toast";
 import {
     createQrLoginSocket,
+    getQrLoginStatusRequest,
     startQrLoginRequest,
 } from "../../modules/core/api";
 import FormGrid from "../../shared/ui/FormGrid";
 
 export default function LoginPage() {
     const navigate = useNavigate();
+    const location = useLocation();
+    const loginTarget = articleLoginTarget(new URLSearchParams(location.search).get("next"));
     const { login } = useAuth();
     const { language, setLanguage, supportedLanguages } = useI18n();
 
@@ -25,7 +29,6 @@ export default function LoginPage() {
         username: "",
         password: "",
     });
-    const [requires2fa, setRequires2fa] = useState(false);
     const [otpCode, setOtpCode] = useState("");
     const [error, setError] = useState("");
     const [loading, setLoading] = useState(false);
@@ -61,21 +64,16 @@ export default function LoginPage() {
         setError("");
 
         try {
-            const result = await login(
+            await login(
                 form.username,
                 form.password,
                 otpCode,
                 rememberDevice,
             );
 
-            if (result?.requires_2fa) {
-                setRequires2fa(true);
-                setError("Введите код из Authenticator app");
-                return;
-            }
-            navigate("/");
+            navigate(loginTarget, { replace: true });
         } catch (err) {
-            setError(err.message || "Login failed");
+            setError(err.message || "Проверь логин, пароль и, если включена 2FA, код подтверждения");
         } finally {
             setLoading(false);
         }
@@ -119,12 +117,19 @@ export default function LoginPage() {
                 return;
             }
 
-            if (payload.status === "approved" && payload.access_token && payload.refresh_token) {
-                localStorage.setItem("access_token", payload.access_token);
-                localStorage.setItem("refresh_token", payload.refresh_token);
+            if (payload.status === "approved") {
                 socket.close();
                 qrSocketRef.current = null;
-                window.location.href = "/";
+                getQrLoginStatusRequest(qrChallenge.code)
+                    .then((result) => {
+                        if (!result?.access_token) {
+                            throw new Error("QR login exchange failed");
+                        }
+                        window.location.href = loginTarget;
+                    })
+                    .catch((err) => {
+                        setError(err.message || "Не удалось завершить QR login");
+                    });
                 return;
             }
 
@@ -150,7 +155,7 @@ export default function LoginPage() {
                 qrSocketRef.current = null;
             }
         };
-    }, [qrChallenge]);
+    }, [qrChallenge, loginTarget]);
 
     useEffect(() => {
         if (!qrChallenge?.expires_at) {
@@ -263,53 +268,44 @@ export default function LoginPage() {
                     ) : (
                         <section className="login-method-card login-password-section login-mode-panel">
                             <div className="login-method-head">
-                                <h2>{requires2fa ? "Подтверждение входа" : "Логин и пароль"}</h2>
-                                <p>{requires2fa ? "Введи код 2FA, чтобы завершить вход." : "Обычный вход администратора или сотрудника через сайт."}</p>
+                                <h2>Логин и пароль</h2>
+                                <p>Обычный вход через сайт. Если для учётной записи включена 2FA, укажи код подтверждения.</p>
                             </div>
 
                             <FormGrid as="form" onSubmit={handleSubmit} className="login-form-grid">
-                                {!requires2fa && (
-                                    <>
-                                        <Field label="Username">
-                                            <TextInput
-                                                type="text"
-                                                name="username"
-                                                value={form.username}
-                                                onChange={handleChange}
-                                            />
-                                        </Field>
-
-                                        <Field label="Password">
-                                            <TextInput
-                                                type="password"
-                                                name="password"
-                                                value={form.password}
-                                                onChange={handleChange}
-                                            />
-                                        </Field>
-                                    </>
-                                )}
-
-                                {requires2fa && (
-                                    <Field label="2FA или backup code">
-                                        <TextInput
-                                            value={otpCode}
-                                            onChange={(e) => setOtpCode(e.target.value)}
-                                            placeholder="123456 или abcd1234-ef567890"
-                                            required
-                                        />
-                                    </Field>
-                                )}
-                                {requires2fa && (
-                                    <Switch
-                                        checked={rememberDevice}
-                                        onChange={setRememberDevice}
-                                        label="Запомнить это устройство на 30 дней"
+                                <Field label="Username">
+                                    <TextInput
+                                        type="text"
+                                        name="username"
+                                        value={form.username}
+                                        onChange={handleChange}
                                     />
-                                )}
+                                </Field>
+
+                                <Field label="Password">
+                                    <TextInput
+                                        type="password"
+                                        name="password"
+                                        value={form.password}
+                                        onChange={handleChange}
+                                    />
+                                </Field>
+
+                                <Field label="2FA или backup code (если включена)">
+                                    <TextInput
+                                        value={otpCode}
+                                        onChange={(e) => setOtpCode(e.target.value)}
+                                        placeholder="123456 или abcd1234-ef567890"
+                                    />
+                                </Field>
+                                <Switch
+                                    checked={rememberDevice}
+                                    onChange={setRememberDevice}
+                                    label="Запомнить это устройство на 30 дней"
+                                />
 
                                 <Button type="submit" disabled={loading}>
-                                    {loading ? "Signing in..." : (requires2fa ? "Confirm" : "Login")}
+                                    {loading ? "Signing in..." : "Login"}
                                 </Button>
                             </FormGrid>
                         </section>

@@ -116,6 +116,10 @@ export default function ProtectedApp() {
         content = <Component />;
     }
 
+    if (activeRoute?.standalone) {
+        return <Suspense fallback={<RouteFallback full />}>{content}</Suspense>;
+    }
+
     return (
         <AppLayout modules={modules}>
             <Suspense fallback={<RouteFallback />}>

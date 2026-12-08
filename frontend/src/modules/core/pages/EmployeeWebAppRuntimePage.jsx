@@ -833,7 +833,17 @@ export default function EmployeeWebAppRuntimePage() {
     const holdTimerRef = useRef(null);
     const longPressRef = useRef(false);
     const ignoreStoredDeviceTokenOnceRef = useRef(false);
+    const qrCodeFromQueryRef = useRef(new URLSearchParams(window.location.search).get("qr") || "");
     const previewMode = new URLSearchParams(window.location.search).get("preview") === "1";
+
+    useEffect(() => {
+        if (!qrCodeFromQueryRef.current) return;
+
+        const url = new URL(window.location.href);
+        url.searchParams.delete("qr");
+        const nextUrl = `${url.pathname}${url.search}${url.hash}`;
+        window.history.replaceState(window.history.state, "", nextUrl);
+    }, []);
 
     const sections = bootstrap.sections || [];
     const quickSections = useMemo(() => {
@@ -942,8 +952,7 @@ export default function EmployeeWebAppRuntimePage() {
 
     useEffect(() => {
         async function approveCodeFromQuery() {
-            const params = new URLSearchParams(window.location.search);
-            const code = params.get("qr");
+            const code = qrCodeFromQueryRef.current;
 
             if (!code || !employeeToken) {
                 return;

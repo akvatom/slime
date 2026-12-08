@@ -1,6 +1,18 @@
 import json
 import urllib.request
 
+from app.core.url_security import validate_external_http_url
+
+
+class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):  # noqa: N802
+        return None
+
+
+def _urlopen_no_redirect(request, *, timeout: float):
+    opener = urllib.request.build_opener(_NoRedirectHandler())
+    return opener.open(request, timeout=timeout)
+
 
 def send_telegram_alert(config: dict, text: str) -> None:
     bot_token = config.get("bot_token")
@@ -35,6 +47,8 @@ def send_webhook_alert(config: dict, text: str) -> None:
     if not webhook_url:
         return
 
+    webhook_url = validate_external_http_url(webhook_url, allow_private=False, require_https=True)
+
     payload = json.dumps({
         "content": text,
         "text": text,
@@ -47,7 +61,7 @@ def send_webhook_alert(config: dict, text: str) -> None:
         method="POST",
     )
 
-    with urllib.request.urlopen(request, timeout=8) as response:
+    with _urlopen_no_redirect(request, timeout=8) as response:
         response.read()
 
 

@@ -3,6 +3,7 @@ from functools import lru_cache
 from threading import Lock
 
 from app.core.config import settings
+from app.modules.selection import is_module_enabled
 
 
 _clickhouse_close_lock = Lock()
@@ -117,3 +118,54 @@ def init_clickhouse_tables() -> None:
         ORDER BY (created_at, name)
         """
     )
+
+    if not is_module_enabled("helpdesk"):
+        return
+
+    client.command(
+        """
+        CREATE TABLE IF NOT EXISTS helpdesk_conversation_view_logs
+        (
+            request_id Nullable(String),
+            created_at DateTime64(3),
+            viewer_user_id Nullable(UInt64),
+            viewer_username Nullable(String),
+            viewer_label Nullable(String),
+            viewer_role_id Nullable(UInt64),
+            viewer_role_name Nullable(String),
+            conversation_id UInt64,
+            customer_id Nullable(UInt64),
+            customer_label Nullable(String),
+            transport LowCardinality(String),
+            conversation_status LowCardinality(String),
+            assigned_user_id Nullable(UInt64),
+            manual_assigned UInt8,
+            tracked_as_last_opener UInt8
+        )
+        ENGINE = MergeTree
+        ORDER BY (created_at, conversation_id)
+        """
+    )
+
+    client.command(
+        """
+        CREATE TABLE IF NOT EXISTS helpdesk_transcript_archive
+        (
+            message_id UInt64,
+            customer_id UInt64,
+            conversation_id Nullable(UInt64),
+            block_id String,
+            block_type LowCardinality(String),
+            source LowCardinality(String),
+            sender_type LowCardinality(String),
+            direction LowCardinality(String),
+            message_type LowCardinality(String),
+            created_at DateTime64(3),
+            payload_json String,
+            archived_at DateTime64(3)
+        )
+        ENGINE = ReplacingMergeTree(archived_at)
+        ORDER BY (customer_id, message_id)
+        """
+    )
+

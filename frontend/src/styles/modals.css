@@ -533,12 +533,18 @@
 /* Shared modal footer: actions stay visible while the body scrolls. */
 .modal-footer {
     flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--space-3);
+    flex-wrap: wrap;
     padding: 14px var(--space-6) var(--space-5);
     border-top: 1px solid var(--border-light);
     background: color-mix(in srgb, var(--modal-bg) 92%, var(--surface-2));
 }
 
 .modal-footer > .actions {
+    flex: 1 1 100%;
     justify-content: flex-end;
 }
 
@@ -547,8 +553,18 @@
         padding: 12px var(--space-4) var(--space-4);
     }
 
+    .modal-footer > .btn,
     .modal-footer > .actions .btn {
         flex: 1;
         min-width: 0;
     }
+}
+
+.modal[tabindex="-1"]:focus { outline: none; }
+@media (max-width: 960px) {
+    .modal-backdrop { padding: 12px; }
+    .modal-shell, .modal { max-height: calc(100dvh - 24px); min-width: 0; }
+    .modal-header, .modal-body { padding: var(--space-4); }
+    .modal-title { min-width: 0; overflow-wrap: anywhere; }
+    .modal-close { flex-shrink: 0; }
 }

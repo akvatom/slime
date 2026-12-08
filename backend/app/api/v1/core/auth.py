@@ -9,7 +9,8 @@ from app.core.permissions import require_flag
 from app.core.permissions_cache import get_user_permissions
 from app.core.role_hierarchy import can_manage_user, get_visible_role_ids, require_manageable_user
 from app.core.security import create_access_token, verify_password
-from app.core.rate_limit import rate_limit_by_ip, list_rate_limit_keys
+from app.core.rate_limit import check_rate_limit, get_client_ip, rate_limit_by_ip, list_rate_limit_keys
+from app.core.valkey_keys import valkey_key
 from app.models.core.user import User
 from app.schemas.core.auth import (
     ActiveSessionRead,
@@ -34,6 +35,63 @@ from app.services.core.trusted_device_service import (
 router = APIRouter()
 
 
+_QR_WS_MAX_PER_IP = 10
+_qr_ws_connections: set[int] = set()
+_qr_ws_connections_by_ip: dict[str, int] = {}
+
+
+def _qr_ws_snapshot(code: str) -> dict | None:
+    db = SessionLocal()
+    try:
+        qr_service = QrLoginService(db)
+        qr_session = qr_service.get_session(code)
+        if not qr_session:
+            return None
+        qr_service.expire_if_needed(qr_session)
+        db.refresh(qr_session)
+        return {
+            "status": qr_session.status,
+            "expires_at": qr_session.expires_at.isoformat() if qr_session.expires_at else None,
+        }
+    finally:
+        db.close()
+
+
+def _set_refresh_cookie(response: Response, refresh_token: str) -> None:
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Pragma"] = "no-cache"
+    response.set_cookie(
+        key=settings.REFRESH_COOKIE_NAME,
+        value=refresh_token,
+        max_age=max(60, int(settings.REFRESH_TOKEN_EXPIRE_MINUTES) * 60),
+        httponly=True,
+        secure=settings.REFRESH_COOKIE_SECURE,
+        samesite=settings.REFRESH_COOKIE_SAMESITE,
+        domain=settings.COOKIE_DOMAIN or None,
+        path=settings.REFRESH_COOKIE_PATH,
+    )
+
+
+def _clear_refresh_cookie(response: Response) -> None:
+    response.headers["Cache-Control"] = "no-store"
+    response.delete_cookie(
+        key=settings.REFRESH_COOKIE_NAME,
+        domain=settings.COOKIE_DOMAIN or None,
+        path=settings.REFRESH_COOKIE_PATH,
+        secure=settings.REFRESH_COOKIE_SECURE,
+        httponly=True,
+        samesite=settings.REFRESH_COOKIE_SAMESITE,
+    )
+
+
+def _refresh_token_from_request(request: Request, data: RefreshRequest | None = None) -> tuple[str | None, bool]:
+    cookie_token = request.cookies.get(settings.REFRESH_COOKIE_NAME)
+    if cookie_token:
+        return cookie_token, True
+    body_token = data.refresh_token if data else None
+    return body_token, False
+
+
 @router.post("/qr/start", response_model=QrLoginStartRead)
 def start_qr_login(
     request: Request,
@@ -49,7 +107,7 @@ def _qr_pending_payload(qr_session):
     }
 
 
-def _issue_qr_login_payload(qr_session, user: User, *, ip_address: str | None, user_agent: str | None):
+def _issue_qr_login_payload(qr_session, user: User, response: Response, *, ip_address: str | None, user_agent: str | None):
     token_service = ValkeyTokenService()
     session_id, refresh_token = token_service.issue_session(
         user=user,
@@ -84,11 +142,12 @@ def _issue_qr_login_payload(qr_session, user: User, *, ip_address: str | None, u
         },
     )
 
+    _set_refresh_cookie(response, refresh_token)
     return {
         "status": "approved",
         "expires_at": qr_session.expires_at.isoformat() if qr_session.expires_at else None,
         "access_token": access_token,
-        "refresh_token": refresh_token,
+        "refresh_token": None,
         "token_type": "bearer",
         "user_id": user.id,
     }
@@ -98,6 +157,7 @@ def _issue_qr_login_payload(qr_session, user: User, *, ip_address: str | None, u
 def get_qr_login_status(
     code: str,
     request: Request,
+    response: Response,
     db: Session = Depends(get_db),
 ):
     qr_service = QrLoginService(db)
@@ -109,6 +169,7 @@ def get_qr_login_status(
     return _issue_qr_login_payload(
         qr_session,
         user,
+        response,
         ip_address=request.client.host if request.client else None,
         user_agent=request.headers.get("user-agent"),
     )
@@ -116,53 +177,73 @@ def get_qr_login_status(
 
 @router.websocket("/qr/ws/{code}")
 async def qr_login_ws(websocket: WebSocket, code: str):
+    connection_id = id(websocket)
+    client_ip = (
+        websocket.client.host
+        if websocket.client and websocket.client.host
+        else "unknown"
+    )
+    max_connections = max(1, min(int(settings.WS_MAX_CONNECTIONS), 200))
+
+    if (
+        len(_qr_ws_connections) >= max_connections
+        or _qr_ws_connections_by_ip.get(client_ip, 0) >= _QR_WS_MAX_PER_IP
+    ):
+        try:
+            await websocket.close(
+                code=1013,
+                reason="QR WebSocket capacity reached",
+            )
+        except Exception:
+            pass
+        return
+
+    _qr_ws_connections.add(connection_id)
+    _qr_ws_connections_by_ip[client_ip] = _qr_ws_connections_by_ip.get(client_ip, 0) + 1
     await websocket.accept()
-    db = SessionLocal()
 
     try:
         await websocket.send_json({"type": "connected", "status": "watching"})
 
         while True:
-            qr_service = QrLoginService(db)
-
             try:
-                qr_session = qr_service.get_session(code)
+                snapshot = await asyncio.to_thread(_qr_ws_snapshot, code)
+            except Exception:
+                await websocket.close(
+                    code=1013,
+                    reason="QR status backend unavailable",
+                )
+                return
 
-                if not qr_session:
-                    await websocket.send_json({"type": "status", "status": "missing"})
-                    await websocket.close(code=1008)
-                    return
-
-                qr_service.expire_if_needed(qr_session)
-                db.refresh(qr_session)
-
-                if qr_session.status == "approved":
-                    qr_session, user = qr_service.consume_if_approved(code)
-
-                    if user:
-                        payload = _issue_qr_login_payload(
-                            qr_session,
-                            user,
-                            ip_address=websocket.client.host if websocket.client else None,
-                            user_agent=websocket.headers.get("user-agent"),
-                        )
-                        await websocket.send_json({"type": "approved", **payload})
-                        await websocket.close(code=1000)
-                        return
-
-                await websocket.send_json({"type": "status", **_qr_pending_payload(qr_session)})
-
-                if qr_session.status in {"expired", "used", "cancelled"}:
-                    await websocket.close(code=1000)
-                    return
-
-            except HTTPException as exc:
-                await websocket.send_json({"type": "error", "status": "error", "detail": exc.detail})
+            if not snapshot:
+                await websocket.send_json({"type": "status", "status": "missing"})
                 await websocket.close(code=1008)
                 return
 
+            if snapshot["status"] == "approved":
+                # WebSocket only notifies. The normal HTTP exchange atomically
+                # consumes the grant and sets the HttpOnly refresh cookie.
+                await websocket.send_json(
+                    {
+                        "type": "approved",
+                        "status": "approved",
+                        "expires_at": snapshot["expires_at"],
+                    }
+                )
+                await websocket.close(code=1000)
+                return
+
+            await websocket.send_json({"type": "status", **snapshot})
+
+            if snapshot["status"] in {"expired", "used", "cancelled"}:
+                await websocket.close(code=1000)
+                return
+
             try:
-                message = await asyncio.wait_for(websocket.receive_text(), timeout=1.0)
+                message = await asyncio.wait_for(
+                    websocket.receive_text(),
+                    timeout=1.0,
+                )
                 if message == "ping":
                     await websocket.send_json({"type": "pong"})
             except asyncio.TimeoutError:
@@ -171,7 +252,12 @@ async def qr_login_ws(websocket: WebSocket, code: str):
     except WebSocketDisconnect:
         return
     finally:
-        db.close()
+        _qr_ws_connections.discard(connection_id)
+        remaining = max(0, _qr_ws_connections_by_ip.get(client_ip, 1) - 1)
+        if remaining:
+            _qr_ws_connections_by_ip[client_ip] = remaining
+        else:
+            _qr_ws_connections_by_ip.pop(client_ip, None)
 
 
 @router.post("/login", response_model=TokenPair)
@@ -185,9 +271,20 @@ def login(
             "auth_login",
             limit=settings.AUTH_LOGIN_RATE_LIMIT,
             window_seconds=settings.AUTH_LOGIN_RATE_WINDOW_SECONDS,
+            include_user_agent=False,
         )
     ),
 ):
+    normalized_username = str(data.username or "").strip().lower()
+    client_ip = get_client_ip(request)
+    check_rate_limit(
+        valkey_key("rate", "auth", "ip_account", client_ip, normalized_username or "<empty>"),
+        limit=settings.AUTH_LOGIN_ACCOUNT_RATE_LIMIT,
+        window_seconds=settings.AUTH_LOGIN_RATE_WINDOW_SECONDS,
+        ip=client_ip,
+        reason="auth_login_ip_account",
+    )
+
     user_service = UserService(db)
     user = user_service.get_by_username(data.username)
 
@@ -204,7 +301,7 @@ def login(
 
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid username or password",
+            detail="Invalid username, password, or verification code",
         )
 
     if not user.is_active:
@@ -230,8 +327,6 @@ def login(
     two_factor_service = TwoFactorService(db)
 
     if not trusted_device_ok and not two_factor_service.verify_login_code(user, data.otp_code):
-        retry_after = two_factor_service.get_lock_ttl(user)
-
         audit_event(
             action="OTP_LOGIN_REQUIRED_OR_FAILED",
             entity_type="user",
@@ -244,14 +339,12 @@ def login(
             },
         )
 
-        return {
-            "requires_2fa": True,
-            "detail": (
-                f"OTP locked. Try again in {retry_after} seconds"
-                if retry_after and retry_after > 0
-                else "OTP code required"
-            ),
-        }
+        # Do not reveal whether the password was correct before the second
+        # factor is satisfied.
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid username, password, or verification code",
+        )
 
     token_service = ValkeyTokenService()
 
@@ -309,11 +402,11 @@ def login(
             entity_name=user.username,
         )
         
+    _set_refresh_cookie(response, refresh_token)
     return {
         "access_token": access_token,
-        "refresh_token": refresh_token,
+        "refresh_token": None,
         "token_type": "bearer",
-        "requires_2fa": False,
     }
 
 
@@ -321,13 +414,24 @@ def login(
 def refresh_token(
     data: RefreshRequest,
     request: Request,
+    response: Response,
     db: Session = Depends(get_db),
-    _: None = Depends(rate_limit_by_ip("auth_refresh", limit=20, window_seconds=60)),
+    _: None = Depends(rate_limit_by_ip("auth_refresh", limit=20, window_seconds=60, include_user_agent=False)),
 ):
+    presented_refresh_token, from_cookie = _refresh_token_from_request(request, data)
+    if not presented_refresh_token:
+        _clear_refresh_cookie(response)
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Refresh token required",
+        )
+
     token_service = ValkeyTokenService()
-    session = token_service.get_session_by_refresh_token(data.refresh_token)
+    session = token_service.get_session_by_refresh_token(presented_refresh_token)
 
     if not session:
+        if from_cookie:
+            _clear_refresh_cookie(response)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid refresh token",
@@ -337,33 +441,36 @@ def refresh_token(
     user = user_service.get_by_id(int(session["user_id"]))
 
     if not user or not user.is_active:
-        token_service.revoke_refresh_token(data.refresh_token)
+        token_service.revoke_refresh_token(presented_refresh_token)
+        if from_cookie:
+            _clear_refresh_cookie(response)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid user",
         )
 
     rotated = token_service.rotate_refresh_token(
-        refresh_token=data.refresh_token,
+        refresh_token=presented_refresh_token,
         user=user,
         ip_address=request.client.host if request.client else None,
         user_agent=request.headers.get("user-agent"),
     )
 
     if not rotated:
+        if from_cookie:
+            _clear_refresh_cookie(response)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid refresh token",
         )
 
     session_id, new_refresh_token = rotated
-
     access_token = create_access_token(
         subject=str(user.id),
         session_id=session_id,
         role=user.role.name if user.role else None,
         username=user.username,
-        )
+    )
     audit_event(
         action="TOKEN_REFRESH",
         entity_type="session",
@@ -377,18 +484,31 @@ def refresh_token(
         },
     )
 
+    if from_cookie:
+        _set_refresh_cookie(response, new_refresh_token)
+        response_refresh_token = None
+    else:
+        # Compatibility path for non-browser/API clients that explicitly send
+        # a refresh token in the request body. Browser code never uses it.
+        response_refresh_token = new_refresh_token
+
     return {
         "access_token": access_token,
-        "refresh_token": new_refresh_token,
+        "refresh_token": response_refresh_token,
         "token_type": "bearer",
     }
 
 
 @router.post("/logout")
-def logout(data: RefreshRequest):
-    token_service = ValkeyTokenService()
-    token_service.revoke_refresh_token(data.refresh_token)
-
+def logout(
+    data: RefreshRequest,
+    request: Request,
+    response: Response,
+):
+    presented_refresh_token, _from_cookie = _refresh_token_from_request(request, data)
+    if presented_refresh_token:
+        ValkeyTokenService().revoke_refresh_token(presented_refresh_token)
+    _clear_refresh_cookie(response)
     return {"detail": "Logged out"}
 
 
@@ -467,6 +587,7 @@ def list_active_sessions(
             continue
 
         enriched = dict(item)
+        enriched.pop("token_hash", None)
         enriched["role_id"] = target.role_id
         enriched["role_parent_id"] = target.role.parent_id if target.role else None
         enriched["can_manage"] = bool(

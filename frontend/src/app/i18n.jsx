@@ -1,28 +1,19 @@
 import React, { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "./auth";
 import { updateAccountPreferencesRequest } from "../modules/core/api";
+import { LANGUAGE_STORAGE_KEY, normalizeLanguage, getIntlLocale, initialLanguage, setActiveLanguage } from "../shared/i18n/locale.js";
+import { API_ERROR_RU } from "../shared/i18n/apiErrors.js";
+import { EXTRA_RU, EXTRA_EN } from "../shared/i18n/uiTranslations.js";
+export { LANGUAGE_STORAGE_KEY, normalizeLanguage, getIntlLocale };
 
 export const SUPPORTED_LANGUAGES = [
     { value: "ru", label: "Русский", short: "RU", intl: "ru-RU" },
     { value: "en", label: "English", short: "EN", intl: "en-US" },
 ];
 
-export const LANGUAGE_STORAGE_KEY = "slime_language";
-const DEFAULT_LANGUAGE = "ru";
 const catalogs = { ru: Object.create(null), en: Object.create(null) };
 const patterns = { ru: [], en: [] };
-let activeLanguage = DEFAULT_LANGUAGE;
 const registryListeners = new Set();
-
-export function normalizeLanguage(value) {
-    const normalized = String(value || "").trim().toLowerCase().replace("_", "-");
-    if (normalized.startsWith("en")) return "en";
-    return "ru";
-}
-
-export function getIntlLocale(language = activeLanguage) {
-    return normalizeLanguage(language) === "en" ? "en-US" : "ru-RU";
-}
 
 export function registerTranslations(language, entries = {}) {
     const locale = normalizeLanguage(language);
@@ -73,6 +64,54 @@ function translatePreservingWhitespace(language, value) {
 const I18nContext = createContext(null);
 
 const BASE_EN = {
+    // Global navigation/module labels must follow the selected interface language.
+    "Автоматизация": "Automation",
+    "Аудит": "Audit",
+    "Клиенты": "Customers",
+    "Архив": "Archive",
+    "Канбан": "Kanban",
+    "Сделки": "Deals",
+    "Календарь": "Calendar",
+    "Воронки": "Pipelines",
+    "База знаний": "Knowledge Base",
+    "Статьи": "Articles",
+    "Глубокий поиск": "Deep search",
+    "Структура": "Structure",
+    "Классификация": "Classification",
+    "Маршрутизация": "Routing",
+    "Поля сущностей": "Entity fields",
+    "Чаты": "Chats",
+    "Диспетчерская": "Dispatcher",
+    "Закрытые обращения": "Closed requests",
+    "Скрипты": "Scripts",
+    "Настройки": "Settings",
+    "Рабочие места": "Workplaces",
+    "Смены": "Shifts",
+    "Рабочее время": "Work time",
+    "Статусы": "Statuses",
+    "Ручные отметки": "Manual time entries",
+    "Замены": "Replacements",
+    "Больничные": "Sick leaves",
+    "Метрики": "Metrics",
+    "Датасеты": "Datasets",
+    "Дашборды": "Dashboards",
+    "Графики": "Charts",
+    "Исследование": "Explore",
+    "Планы оплаты": "Compensation plans",
+    "Расчётные периоды": "Payroll periods",
+    "Хранилище": "Storage",
+    "Без классификации": "Unclassified",
+    "Загрузка Taxonomy…": "Loading classification…",
+    "Загрузка классификации…": "Loading classification…",
+    "Корень классификации": "Classification root",
+    "1 уровень Taxonomy": "Classification root",
+    "Следующих уровней нет": "No child levels",
+    "Темы не найдены": "No topics found",
+    "Tab — первое значение · Enter/клик вне поля — зафиксировать уровень": "Tab — first value · Enter/click outside — confirm level",
+    "Найти клиента": "Find customer",
+    "Поиск…": "Searching…",
+    "Клиенты не найдены": "No customers found",
+    "Очистить": "Clear",
     "Закрыть": "Close",
     "Отмена": "Cancel",
     "Подтвердить": "Confirm",
@@ -157,6 +196,16 @@ const BASE_EN = {
 };
 
 registerTranslations("ru", {
+    "Analytics": "Аналитика",
+    "Workforce": "Персонал",
+    "Payroll": "Расчёт зарплаты",
+    "Customers": "Клиенты",
+    "Knowledge Base": "База знаний",
+    "Routing Engine": "Движок маршрутизации",
+    "Entity Fields": "Поля сущностей",
+    "Taxonomy": "Классификация",
+    "Helpdesk": "Поддержка",
+    "Customer": "Клиент",
     "Login failed": "Ошибка входа",
     "Signing in...": "Выполняется вход...",
     "QR WebSocket connection failed": "Ошибка подключения QR WebSocket",
@@ -190,8 +239,12 @@ registerTranslations("en", { ...BASE_EN,
     "Справочник": "Reference",
 });
 registerTranslationPatterns("en", [
+    { pattern: /^совпадение: (.+)$/, replace: (m) => `match: ${m[1]}` },
+    { pattern: /^Customer #(\d+)$/, replace: (m) => `Customer #${m[1]}` },
     { pattern: /^(\d+) непрочитанных$/, replace: (m) => `${m[1]} unread` },
     { pattern: /^(\d+) мин$/, replace: (m) => `${m[1]} min` },
+    { pattern: /^(\d+) сек$/, replace: (m) => `${m[1]} sec` },
+    { pattern: /^(\d+) мин (\d+) сек$/, replace: (m) => `${m[1]} min ${m[2]} sec` },
     { pattern: /^(\d+) ч$/, replace: (m) => `${m[1]} h` },
     { pattern: /^(\d+) ч (\d+) мин$/, replace: (m) => `${m[1]} h ${m[2]} min` },
     { pattern: /^Смены · (.+)$/, replace: (m) => `Shifts · ${m[1]}` },
@@ -199,21 +252,17 @@ registerTranslationPatterns("en", [
     { pattern: /^Загрузка: (.+)$/, replace: (m) => `Loading: ${m[1]}` },
 ]);
 
-function getInitialLanguage() {
-    try {
-        const stored = localStorage.getItem(LANGUAGE_STORAGE_KEY);
-        if (stored) return normalizeLanguage(stored);
-    } catch {
-        // ignore storage restrictions
-    }
-    return normalizeLanguage(navigator.language || DEFAULT_LANGUAGE);
-}
+registerTranslationPatterns("ru", [
+    { pattern: /^Customer #(\d+)$/, replace: (m) => `Клиент #${m[1]}` },
+]);
+
+registerTranslations("ru", { ...API_ERROR_RU, ...EXTRA_RU });
+registerTranslations("en", EXTRA_EN);
 
 export function I18nProvider({ children }) {
     const { user, isAuthenticated, refreshCurrentUser } = useAuth();
-    const [language, setLanguageState] = useState(getInitialLanguage);
+    const [language, setLanguageState] = useState(initialLanguage);
     const [registryVersion, setRegistryVersion] = useState(0);
-    const applyingRef = useRef(false);
     const textMetaRef = useRef(new WeakMap());
     const attrMetaRef = useRef(new WeakMap());
 
@@ -226,12 +275,13 @@ export function I18nProvider({ children }) {
     useEffect(() => {
         if (!user?.language) return;
         const next = normalizeLanguage(user.language);
+        setActiveLanguage(next);
         setLanguageState((current) => current === next ? current : next);
         try { localStorage.setItem(LANGUAGE_STORAGE_KEY, next); } catch { /* ignore */ }
     }, [user?.language]);
 
     useEffect(() => {
-        activeLanguage = language;
+        setActiveLanguage(language);
         document.documentElement.lang = language;
     }, [language]);
 
@@ -241,7 +291,7 @@ export function I18nProvider({ children }) {
     const setLanguage = useCallback(async (nextLanguage, options = {}) => {
         const next = normalizeLanguage(nextLanguage);
         setLanguageState(next);
-        activeLanguage = next;
+        setActiveLanguage(next);
         try { localStorage.setItem(LANGUAGE_STORAGE_KEY, next); } catch { /* ignore */ }
 
         if (options.persistRemote === false || !isAuthenticated) return next;
@@ -260,8 +310,13 @@ export function I18nProvider({ children }) {
         const attrMeta = attrMetaRef.current;
         const translatableAttributes = ["title", "placeholder", "aria-label"];
 
+        function isTranslationIgnored(node) {
+            const element = node?.nodeType === Node.ELEMENT_NODE ? node : node?.parentElement;
+            return Boolean(element?.closest?.('[data-i18n-ignore="true"]'));
+        }
+
         function translateTextNode(node) {
-            if (!node?.nodeValue || !node.nodeValue.trim()) return;
+            if (!node?.nodeValue || !node.nodeValue.trim() || isTranslationIgnored(node) || node.parentElement?.closest('script, style, pre, code, textarea, [contenteditable]:not([contenteditable="false"])')) return;
             const current = node.nodeValue;
             let meta = textMeta.get(node);
             if (!meta || current !== meta.rendered) {
@@ -274,12 +329,12 @@ export function I18nProvider({ children }) {
         }
 
         function translateAttributes(element) {
-            if (!(element instanceof Element)) return;
+            if (!(element instanceof Element) || isTranslationIgnored(element)) return;
             let elementMeta = attrMeta.get(element);
             if (!elementMeta) elementMeta = new Map();
 
             for (const attribute of translatableAttributes) {
-                if (!element.hasAttribute(attribute)) continue;
+                if (!element.hasAttribute(attribute)) { elementMeta.delete(attribute); continue; }
                 const current = element.getAttribute(attribute) || "";
                 const previous = elementMeta.get(attribute);
                 const source = !previous || current !== previous.rendered ? current : previous.source;
@@ -291,30 +346,24 @@ export function I18nProvider({ children }) {
         }
 
         function scan(root) {
-            if (!root) return;
-            applyingRef.current = true;
-            try {
-                if (root.nodeType === Node.TEXT_NODE) {
-                    translateTextNode(root);
-                    return;
-                }
-                if (root.nodeType !== Node.ELEMENT_NODE && root.nodeType !== Node.DOCUMENT_NODE) return;
-                if (root.nodeType === Node.ELEMENT_NODE) translateAttributes(root);
-                const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
-                let node = walker.nextNode();
-                while (node) {
-                    if (node.nodeType === Node.TEXT_NODE) translateTextNode(node);
-                    else translateAttributes(node);
-                    node = walker.nextNode();
-                }
-            } finally {
-                queueMicrotask(() => { applyingRef.current = false; });
+            if (!root || isTranslationIgnored(root)) return;
+            if (root.nodeType === Node.TEXT_NODE) {
+                translateTextNode(root);
+                return;
+            }
+            if (root.nodeType !== Node.ELEMENT_NODE && root.nodeType !== Node.DOCUMENT_NODE) return;
+            if (root.nodeType === Node.ELEMENT_NODE) translateAttributes(root);
+            const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
+            let node = walker.nextNode();
+            while (node) {
+                if (node.nodeType === Node.TEXT_NODE) translateTextNode(node);
+                else translateAttributes(node);
+                node = walker.nextNode();
             }
         }
 
         scan(document.body);
         const observer = new MutationObserver((mutations) => {
-            if (applyingRef.current) return;
             for (const mutation of mutations) {
                 if (mutation.type === "characterData") translateTextNode(mutation.target);
                 if (mutation.type === "attributes") translateAttributes(mutation.target);

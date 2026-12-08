@@ -5,6 +5,21 @@ from sqlalchemy.orm import Session
 from app.models.core.alert_channel import AlertChannel
 from app.models.core.alert_rule import AlertRule
 from app.core.config import settings
+from app.core.secret_box import decrypt_secret_value, encrypt_secret_value, is_encrypted_secret_value
+
+
+
+def encode_channel_config(config: dict | None) -> str:
+    raw = json.dumps(config or {}, ensure_ascii=False, separators=(",", ":"))
+    return str(encrypt_secret_value(raw) or "")
+
+
+def decode_channel_config(raw: str | None) -> dict:
+    if not raw:
+        return {}
+    plaintext = decrypt_secret_value(raw)
+    value = json.loads(plaintext or "{}")
+    return value if isinstance(value, dict) else {}
 
 DEFAULT_ALERT_RULES = [
     {
@@ -82,7 +97,12 @@ class AlertService:
 
         result = []
         for channel in channels:
-            config = json.loads(channel.config_json) if channel.config_json else None
+            if channel.config_json and not is_encrypted_secret_value(channel.config_json):
+                legacy = decode_channel_config(channel.config_json)
+                channel.config_json = encode_channel_config(legacy)
+                self.db.commit()
+                self.db.refresh(channel)
+            config = decode_channel_config(channel.config_json) if channel.config_json else None
 
             result.append({
                 "id": channel.id,
@@ -99,7 +119,7 @@ class AlertService:
             name=data.name,
             type=data.type,
             enabled=data.enabled,
-            config_json=json.dumps(data.config or {}, ensure_ascii=False),
+            config_json=encode_channel_config(data.config),
         )
 
         self.db.add(channel)
@@ -114,7 +134,7 @@ class AlertService:
 
         channel.name = data.name
         channel.enabled = data.enabled
-        channel.config_json = json.dumps(data.config or {}, ensure_ascii=False)
+        channel.config_json = encode_channel_config(data.config)
 
         self.db.commit()
         self.db.refresh(channel)

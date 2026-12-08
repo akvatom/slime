@@ -13,6 +13,8 @@ from app.models.core.user_security_settings import UserSecuritySettings
 from app.schemas.core.user import UserCreate, UserUpdate
 from app.core.audit import audit_event
 from app.core.permissions_cache import clear_permissions_cache
+from app.services.core.trusted_device_service import TrustedDeviceService
+from app.services.core.valkey_token_service import ValkeyTokenService
 
 class UserService:
     def __init__(self, db: Session):
@@ -88,7 +90,8 @@ class UserService:
         if data.username is not None:
             user.username = data.username
 
-        if data.password is not None:
+        password_changed = data.password is not None
+        if password_changed:
             user.password_hash = hash_password(data.password)
 
         if data.is_active is not None:
@@ -99,6 +102,9 @@ class UserService:
 
         self.db.commit()
         self.db.refresh(user)
+        if password_changed:
+            ValkeyTokenService().revoke_all_user_sessions(user.id)
+            TrustedDeviceService(self.db).revoke_all_devices(user)
         clear_permissions_cache()
         audit_event(
             action="USER_UPDATED",

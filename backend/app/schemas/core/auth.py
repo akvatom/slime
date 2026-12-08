@@ -11,16 +11,14 @@ class TokenPair(BaseModel):
     access_token: str | None = None
     refresh_token: str | None = None
     token_type: str = "bearer"
-    requires_2fa: bool = False
     detail: str | None = None
 
 class RefreshRequest(BaseModel):
-    refresh_token: str
+    refresh_token: str | None = None
 
 
 class ActiveSessionRead(BaseModel):
     session_id: str
-    token_hash: str
     user_id: int
     username: str
     full_name: str | None = None

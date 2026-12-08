@@ -175,3 +175,119 @@
 .stream-card-head-transport {
     border-style: solid;
 }
+
+.dlq-item-unsafe {
+    border-color: color-mix(in srgb, var(--danger, #ef4444) 45%, var(--border-light));
+}
+
+.dlq-title-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.dlq-policy {
+    display: inline-flex;
+    align-items: center;
+    min-height: 22px;
+    padding: 3px 8px;
+    border-radius: 999px;
+    border: 1px solid var(--border-light);
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+}
+
+.dlq-policy-safe {
+    background: var(--white-04);
+    color: var(--text-on-dark-soft);
+}
+
+.dlq-policy-unsafe {
+    background: color-mix(in srgb, var(--danger, #ef4444) 14%, transparent);
+    border-color: color-mix(in srgb, var(--danger, #ef4444) 42%, var(--border-light));
+    color: var(--text-on-dark);
+}
+
+.dlq-warning {
+    margin-top: 12px;
+    padding: 10px 12px;
+    border-radius: var(--radius-md);
+    border: 1px solid color-mix(in srgb, var(--danger, #ef4444) 35%, var(--border-light));
+    background: color-mix(in srgb, var(--danger, #ef4444) 10%, transparent);
+    color: var(--text-on-dark);
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+.dlq-context {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 8px;
+    margin-top: 12px;
+}
+
+.dlq-context-item {
+    min-width: 0;
+    padding: 9px 10px;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border-light);
+    background: var(--white-04);
+}
+
+.dlq-context-item span,
+.dlq-context-item b {
+    display: block;
+}
+
+.dlq-context-item span {
+    margin-bottom: 4px;
+    color: var(--text-on-dark-soft);
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+}
+
+.dlq-context-item b {
+    color: var(--text-on-dark);
+    font-size: 12px;
+    word-break: break-word;
+}
+
+.dlq-payload-details {
+    margin-top: 12px;
+}
+
+.dlq-payload-details summary {
+    cursor: pointer;
+    color: var(--text-on-dark-soft);
+    font-size: 12px;
+    user-select: none;
+}
+
+.dlq-payload-details[open] summary {
+    margin-bottom: 10px;
+}
+
+.dlq-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding-top: 4px;
+    color: var(--text-on-dark-soft);
+    font-size: 12px;
+}
+
+@media (max-width: 640px) {
+    .dlq-footer {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .dlq-footer .btn {
+        width: 100%;
+    }
+}
+

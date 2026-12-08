@@ -7,7 +7,7 @@ from app.core.permissions import require_flag
 from app.core.rate_limit import list_rate_limit_keys
 from app.models.core.user import User
 from app.services.core.rate_limit_whitelist_service import RateLimitWhitelistService
-from app.modules.core.metrics import get_metric_series
+from app.modules.core.metrics import get_metric_series_many
 from app.services.core.valkey_token_service import ValkeyTokenService
 from app.core.clickhouse import get_clickhouse_client
 
@@ -86,11 +86,12 @@ def get_rate_limit_metrics(
         minutes = 60
 
     token_service = ValkeyTokenService()
+    series = get_metric_series_many(["requests_total", "rate_limited_total"], minutes=minutes)
 
     return {
         "minutes": minutes,
-        "requests_total": get_metric_series("requests_total", minutes=minutes),
-        "rate_limited_total": get_metric_series("rate_limited_total", minutes=minutes),
+        "requests_total": series["requests_total"],
+        "rate_limited_total": series["rate_limited_total"],
         "active_sessions": len(token_service.list_sessions()),
     }
 

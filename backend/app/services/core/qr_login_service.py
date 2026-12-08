@@ -7,18 +7,51 @@ from sqlalchemy.orm import Session, joinedload
 from app.core.audit import audit_event
 from app.core.config import settings
 from app.core.geo_policy import require_geo_if_role_requires_it
+from app.core.valkey import valkey_client
+from app.core.valkey_keys import valkey_key
 from app.models.core.qr_login_session import QrLoginSession
 from app.models.core.telegram_account import TelegramAccount
 from app.models.core.user import User
 
 QR_LOGIN_TTL_SECONDS = 30
+QR_LOGIN_APPROVED_TTL_SECONDS = 30
+QR_LOGIN_CLEANUP_RETENTION_SECONDS = 24 * 60 * 60
+QR_LOGIN_CLEANUP_INTERVAL_SECONDS = 60 * 60
 
 
 class QrLoginService:
     def __init__(self, db: Session):
         self.db = db
 
+    def _cleanup_stale_sessions(self) -> None:
+        # Anonymous QR starts must not grow the table forever. Only one process
+        # per hour wins this Valkey lease and performs the cleanup.
+        try:
+            acquired = valkey_client.set(
+                valkey_key("qr_login", "cleanup_lock"),
+                "1",
+                nx=True,
+                ex=QR_LOGIN_CLEANUP_INTERVAL_SECONDS,
+            )
+        except Exception:
+            return
+
+        if not acquired:
+            return
+
+        cutoff = datetime.now(UTC) - timedelta(
+            seconds=QR_LOGIN_CLEANUP_RETENTION_SECONDS
+        )
+        (
+            self.db.query(QrLoginSession)
+            .filter(QrLoginSession.expires_at < cutoff)
+            .delete(synchronize_session=False)
+        )
+        self.db.commit()
+
     def create_challenge(self, request) -> dict:
+        self._cleanup_stale_sessions()
+
         code = secrets.token_urlsafe(18)
         expires_at = datetime.now(UTC) + timedelta(seconds=QR_LOGIN_TTL_SECONDS)
 
@@ -34,8 +67,14 @@ class QrLoginService:
         self.db.commit()
         self.db.refresh(item)
 
-        webapp_base = (settings.TELEGRAM_WEBAPP_URL or settings.FRONTEND_URL or "").rstrip("/")
-        qr_payload = f"{webapp_base}/employee-webapp?qr={code}" if webapp_base else code
+        webapp_base = (
+            settings.TELEGRAM_WEBAPP_URL or settings.FRONTEND_URL or ""
+        ).rstrip("/")
+        qr_payload = (
+            f"{webapp_base}/employee-webapp?qr={code}"
+            if webapp_base
+            else code
+        )
 
         return {
             "code": code,
@@ -52,7 +91,10 @@ class QrLoginService:
         )
 
     def expire_if_needed(self, item: QrLoginSession) -> None:
-        if item.status == "pending" and item.expires_at <= datetime.now(UTC):
+        if (
+            item.status in {"pending", "approved"}
+            and item.expires_at <= datetime.now(UTC)
+        ):
             item.status = "expired"
             self.db.commit()
 
@@ -69,12 +111,18 @@ class QrLoginService:
         item = self.get_session(code)
 
         if not item:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="QR code not found")
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="QR code not found",
+            )
 
         self.expire_if_needed(item)
 
         if item.status != "pending":
-            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=f"QR code is {item.status}")
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=f"QR code is {item.status}",
+            )
 
         account = (
             self.db.query(TelegramAccount)
@@ -86,11 +134,17 @@ class QrLoginService:
         )
 
         if not account:
-            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Telegram account is not linked")
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Telegram account is not linked",
+            )
 
         user = self.db.query(User).filter(User.id == account.user_id).first()
         if not user or not user.is_active:
-            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Linked user is inactive")
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Linked user is inactive",
+            )
 
         require_geo_if_role_requires_it(
             self.db,
@@ -109,13 +163,16 @@ class QrLoginService:
             "approved_via": "telegram_webapp_qr_scan",
         }
 
+        now = datetime.now(UTC)
         item.status = "approved"
         item.user_id = account.user_id
         item.approved_by_telegram_user_id = str(telegram_user_id)
         item.approved_ip_address = ip_address
         item.approved_user_agent = user_agent
         item.approval_metadata_json = approval_metadata
-        item.approved_at = datetime.now(UTC)
+        item.approved_at = now
+        # Approval starts its own deliberately short exchange window.
+        item.expires_at = now + timedelta(seconds=QR_LOGIN_APPROVED_TTL_SECONDS)
 
         self.db.commit()
         self.db.refresh(item)
@@ -129,33 +186,56 @@ class QrLoginService:
 
         return item
 
-    def consume_if_approved(self, code: str) -> tuple[QrLoginSession, User | None]:
+    def consume_if_approved(
+        self,
+        code: str,
+    ) -> tuple[QrLoginSession, User | None]:
+        now = datetime.now(UTC)
+
+        # This is the one-time grant boundary. Only one concurrent caller can
+        # transition the row from approved -> used.
+        updated = (
+            self.db.query(QrLoginSession)
+            .filter(
+                QrLoginSession.code == code,
+                QrLoginSession.status == "approved",
+                QrLoginSession.expires_at > now,
+            )
+            .update(
+                {
+                    QrLoginSession.status: "used",
+                    QrLoginSession.used_at: now,
+                },
+                synchronize_session=False,
+            )
+        )
+
+        if updated == 1:
+            self.db.commit()
+            item = self.get_session(code)
+            user = (
+                self.db.query(User)
+                .options(joinedload(User.role))
+                .filter(User.id == item.user_id)
+                .first()
+            )
+
+            if not user or not user.is_active:
+                item.status = "expired"
+                self.db.commit()
+                return item, None
+
+            return item, user
+
+        self.db.rollback()
         item = self.get_session(code)
 
         if not item:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="QR code not found")
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="QR code not found",
+            )
 
         self.expire_if_needed(item)
         self.db.refresh(item)
-
-        if item.status != "approved":
-            return item, None
-
-        user = (
-            self.db.query(User)
-            .options(joinedload(User.role))
-            .filter(User.id == item.user_id)
-            .first()
-        )
-
-        if not user or not user.is_active:
-            item.status = "expired"
-            self.db.commit()
-            return item, None
-
-        item.status = "used"
-        item.used_at = datetime.now(UTC)
-        self.db.commit()
-        self.db.refresh(item)
-
-        return item, user
+        return item, None

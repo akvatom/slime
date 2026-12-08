@@ -1,6 +1,7 @@
 import React, { Suspense, lazy } from "react";
-import { createBrowserRouter, Navigate, Outlet } from "react-router-dom";
+import { createBrowserRouter, Navigate, Outlet, useLocation } from "react-router-dom";
 import { useAuth } from "./auth";
+import { articleLoginTarget } from "../shared/navigation/articleLinks";
 import LoadingLogo from "../shared/ui/LoadingLogo";
 
 const LoginPage = lazy(() => import("./pages/LoginPage"));
@@ -12,10 +13,14 @@ function RouteFallback({ full = false }) {
 }
 
 function ProtectedRoute() {
+    const location = useLocation();
     const { isAuthenticated, isLoading } = useAuth();
 
     if (isLoading) return <RouteFallback full />;
-    if (!isAuthenticated) return <Navigate to="/login" replace />;
+    if (!isAuthenticated) {
+        const next = articleLoginTarget(`${location.pathname}${location.search}`);
+        return <Navigate to={next === "/" ? "/login" : `/login?${new URLSearchParams({ next })}`} replace />;
+    }
 
     return (
         <Suspense fallback={<RouteFallback full />}>
@@ -25,10 +30,11 @@ function ProtectedRoute() {
 }
 
 function GuestRoute() {
+    const location = useLocation();
     const { isAuthenticated, isLoading } = useAuth();
 
     if (isLoading) return <RouteFallback full />;
-    if (isAuthenticated) return <Navigate to="/" replace />;
+    if (isAuthenticated) return <Navigate to={articleLoginTarget(new URLSearchParams(location.search).get("next"))} replace />;
 
     return <Outlet />;
 }

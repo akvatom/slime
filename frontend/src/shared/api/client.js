@@ -1,3 +1,6 @@
+import { createApiError } from "../i18n/apiErrors.js";
+import { clearAccessToken, getAccessToken, setAccessToken } from "../auth/tokenStore";
+
 function getApiBaseUrl() {
     const configuredUrl = import.meta.env.VITE_API_URL || "/api/v1";
 
@@ -28,9 +31,51 @@ function getApiBaseUrl() {
 
 const API_BASE_URL = getApiBaseUrl();
 
-export async function apiRequest(path, options = {}, retry = true) {
-    const token = localStorage.getItem("access_token");
+export function apiErrorMessage(error, fallback = "Не удалось выполнить запрос") {
+    if (!error) return fallback;
+    if (error.validation?.messages?.length) return error.validation.messages.join("; ");
+    return error.message || fallback;
+}
+let refreshPromise = null;
 
+async function performRefresh() {
+    if (!refreshPromise) {
+        refreshPromise = (async () => {
+            const response = await fetch(`${API_BASE_URL}/auth/refresh`, {
+                method: "POST",
+                credentials: "include",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({}),
+            });
+
+            let data = null;
+            try {
+                data = await response.json();
+            } catch {
+                data = null;
+            }
+
+            if (!response.ok || !data?.access_token) {
+                clearAccessToken();
+                throw createApiError(response.status, data, "Session expired");
+            }
+
+            setAccessToken(data.access_token);
+            return data;
+        })().finally(() => {
+            refreshPromise = null;
+        });
+    }
+
+    return refreshPromise;
+}
+
+export async function refreshAccessToken() {
+    return performRefresh();
+}
+
+export async function apiRequest(path, options = {}, retry = true) {
+    const token = getAccessToken();
     const isFormData = typeof FormData !== "undefined" && options.body instanceof FormData;
     const headers = {
         ...(isFormData ? {} : { "Content-Type": "application/json" }),
@@ -48,7 +93,6 @@ export async function apiRequest(path, options = {}, retry = true) {
     });
 
     let data = null;
-
     try {
         data = await response.json();
     } catch {
@@ -56,51 +100,23 @@ export async function apiRequest(path, options = {}, retry = true) {
     }
 
     if (response.status === 401 && retry && path !== "/auth/refresh") {
-        const refreshToken = localStorage.getItem("refresh_token");
-
-        if (refreshToken) {
-            try {
-                const refreshed = await apiRequest(
-                    "/auth/refresh",
-                    {
-                        method: "POST",
-                        body: JSON.stringify({
-                            refresh_token: refreshToken,
-                        }),
-                    },
-                    false,
-                );
-
-                localStorage.setItem("access_token", refreshed.access_token);
-                localStorage.setItem("refresh_token", refreshed.refresh_token);
-
-                return apiRequest(path, options, false);
-            } catch {
-                localStorage.removeItem("access_token");
-                localStorage.removeItem("refresh_token");
-            }
+        try {
+            await performRefresh();
+            return apiRequest(path, options, false);
+        } catch {
+            clearAccessToken();
         }
     }
 
     if (!response.ok) {
-        let message = "Request failed";
-
-        if (typeof data?.detail === "string") {
-            message = data.detail;
-        } else if (data?.detail?.message) {
-            message = data.detail.message;
-        } else if (data?.message) {
-            message = data.message;
-        }
-
-        throw new Error(message);
+        throw createApiError(response.status, data);
     }
 
     return data;
 }
 
 export async function apiBlobRequest(path, options = {}, retry = true) {
-    const token = localStorage.getItem("access_token");
+    const token = getAccessToken();
     const headers = {
         "Content-Type": "application/json",
         ...(options.headers || {}),
@@ -117,42 +133,18 @@ export async function apiBlobRequest(path, options = {}, retry = true) {
     });
 
     if (response.status === 401 && retry && path !== "/auth/refresh") {
-        const refreshToken = localStorage.getItem("refresh_token");
-        if (refreshToken) {
-            try {
-                const refreshed = await apiRequest(
-                    "/auth/refresh",
-                    {
-                        method: "POST",
-                        body: JSON.stringify({ refresh_token: refreshToken }),
-                    },
-                    false,
-                );
-                localStorage.setItem("access_token", refreshed.access_token);
-                localStorage.setItem("refresh_token", refreshed.refresh_token);
-                return apiBlobRequest(path, options, false);
-            } catch {
-                localStorage.removeItem("access_token");
-                localStorage.removeItem("refresh_token");
-            }
+        try {
+            await performRefresh();
+            return apiBlobRequest(path, options, false);
+        } catch {
+            clearAccessToken();
         }
     }
 
     if (!response.ok) {
-        let message = "Request failed";
-        try {
-            const data = await response.json();
-            if (typeof data?.detail === "string") message = data.detail;
-            else if (data?.detail?.message) message = data.detail.message;
-            else if (data?.message) message = data.message;
-        } catch {
-            try {
-                message = await response.text();
-            } catch {
-                // keep default message
-            }
-        }
-        throw new Error(message || "Request failed");
+        let data = null;
+        try { data = await response.json(); } catch { /* non-JSON response */ }
+        throw createApiError(response.status, data);
     }
 
     return {

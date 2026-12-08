@@ -1,6 +1,8 @@
-const MODULE_LOADERS = {
-    core: () => import("./core/manifest"),
-};
+// Vite resolves only manifests actually present in this checkout.
+const manifestLoaders = import.meta.glob("./*/manifest.js");
+const discovered = Object.entries(manifestLoaders).map(([path, loader]) => [path.split("/")[1], loader]);
+const priority = (key) => key === "core" ? 0 : key === "constructor" ? 1 : 2;
+const MODULE_LOADERS = Object.fromEntries(discovered.sort(([a], [b]) => priority(a) - priority(b) || a.localeCompare(b)));
 
 const DEFAULT_MODULE_KEYS = Object.keys(MODULE_LOADERS);
 const REQUIRED_MODULE_KEYS = ["core"];
@@ -38,7 +40,7 @@ function validateModuleDependencies(modules) {
 }
 
 export function getConfiguredModuleKeys() {
-    return normalizeModuleKeys(import.meta.env.VITE_ENABLED_MODULES || "core");
+    return normalizeModuleKeys(import.meta.env.VITE_ENABLED_MODULES || "");
 }
 
 export function getAvailableModuleKeys() {
@@ -46,12 +48,15 @@ export function getAvailableModuleKeys() {
 }
 
 export async function loadEnabledModules() {
-    if (enabledModulesCache) return enabledModulesCache;
+    if (enabledModulesCache) {
+        return enabledModulesCache;
+    }
 
     if (!enabledModulesPromise) {
         enabledModulesPromise = Promise.all(
             getConfiguredModuleKeys().map(async (key) => {
                 const loader = MODULE_LOADERS[key];
+
                 if (!loader) {
                     console.warn(
                         `Unknown frontend module "${key}" in VITE_ENABLED_MODULES. `
@@ -59,6 +64,7 @@ export async function loadEnabledModules() {
                     );
                     return null;
                 }
+
                 const loaded = await loader();
                 return loaded.default;
             }),

@@ -74,6 +74,28 @@ def dlq_key(stream: str) -> str:
     return f"{stream}:dlq"
 
 
+# A source entry may be replayed after a lost server reply. PEL membership is
+# the idempotency marker; do not enqueue again once the group has ACKed it.
+# XPENDING, XADD and XACK execute without interleaving on the same Valkey.
+_TRANSFER_PENDING_LUA = r"""
+local pending = redis.call('XPENDING', KEYS[1], ARGV[1], ARGV[2], ARGV[2], 1)
+if #pending == 0 then
+    return 0
+end
+redis.call('XADD', KEYS[2], 'MAXLEN', '~', ARGV[3], '*', 'payload', ARGV[4])
+redis.call('XACK', KEYS[1], ARGV[1], ARGV[2])
+return 1
+"""
+
+
+def _transfer_pending(stream: str, group: str, message_id: str, destination: str,
+                      payload: dict, max_len: int) -> None:
+    valkey_client.eval(
+        _TRANSFER_PENDING_LUA, 2, stream, destination, group, message_id,
+        int(max_len), json.dumps(payload, ensure_ascii=False, default=str),
+    )
+
+
 def move_to_dlq(
     stream: str,
     group: str,
@@ -92,13 +114,7 @@ def move_to_dlq(
         },
     }
 
-    xadd_json(
-        dlq_key(stream),
-        dlq_payload,
-        max_len=max_len,
-    )
-
-    ack(stream, group, message_id)
+    _transfer_pending(stream, group, message_id, dlq_key(stream), dlq_payload, max_len)
 
 def retry_or_dlq(
     stream: str,
@@ -123,13 +139,7 @@ def retry_or_dlq(
             },
         }
 
-        xadd_json(
-            stream,
-            next_payload,
-            max_len=max_len,
-        )
-
-        ack(stream, group, message_id)
+        _transfer_pending(stream, group, message_id, stream, next_payload, max_len)
         return
 
     move_to_dlq(

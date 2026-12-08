@@ -32,6 +32,8 @@ class Settings(BaseSettings):
 
     # Valkey
     VALKEY_URL: str = "valkey://valkey:6379/0"
+    VALKEY_USERNAME: str | None = None
+    VALKEY_PASSWORD: str | None = None
     VALKEY_PREFIX: str = "slime"
 
     # Modules
@@ -42,9 +44,18 @@ class Settings(BaseSettings):
     # JWT / Auth
     SECRET_KEY: str = "change-this-secret-key"
     SECRET_KEY_FILE: str | None = None
+    # Data-at-rest encryption is intentionally separated from JWT signing.
+    # Existing deployments may leave this empty; secret_box will fall back to
+    # SECRET_KEY and can read legacy ciphertext during a gradual key rollout.
+    DATA_ENCRYPTION_KEY: str | None = None
+    DATA_ENCRYPTION_KEY_FILE: str | None = None
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 15
     REFRESH_TOKEN_EXPIRE_MINUTES: int = 43200
+    REFRESH_COOKIE_NAME: str = "slime_refresh_token"
+    REFRESH_COOKIE_SECURE: bool = False
+    REFRESH_COOKIE_SAMESITE: str = "lax"
+    REFRESH_COOKIE_PATH: str = "/api/v1/auth"
     SESSION_ACTIVITY_TOUCH_INTERVAL_SECONDS: int = 30
 
     # ClickHouse
@@ -68,6 +79,7 @@ class Settings(BaseSettings):
     # Auth / rate limits
     AUTH_LOGIN_RATE_LIMIT: int = 20
     AUTH_LOGIN_RATE_WINDOW_SECONDS: int = 60
+    AUTH_LOGIN_ACCOUNT_RATE_LIMIT: int = 10
 
     # Metrics queue
     METRICS_QUEUE_MAX_SIZE: int = 20000
@@ -99,9 +111,9 @@ class Settings(BaseSettings):
 
     # Seed defaults
     SEED_ADMIN_USERNAME: str = "admin"
-    SEED_ADMIN_PASSWORD: str = "admin123"
+    SEED_ADMIN_PASSWORD: str = ""
     SEED_ADMIN_FULL_NAME: str = "Administrator"
-    SEED_DEFAULT_WHITELIST_IPS: str = "127.0.0.1,::1"
+    SEED_DEFAULT_WHITELIST_IPS: str = ""
 
     # Trusted devices
     TRUSTED_DEVICE_COOKIE_NAME: str = "slime_trusted_device"
@@ -120,6 +132,11 @@ class Settings(BaseSettings):
     TELEGRAM_WEBHOOK_SECRET: str | None = None
     TELEGRAM_WEBHOOK_URL: str | None = None
     TELEGRAM_WEBAPP_URL: str | None = None
+    TELEGRAM_WEBAPP_INIT_DATA_MAX_AGE_SECONDS: int = 900
+
+    # Core storage endpoints are public by default. Set this only when the
+    # deployment intentionally uses an RFC1918/internal S3-compatible service.
+    STORAGE_ALLOW_PRIVATE_ENDPOINTS: bool = False
 
     # Public infra
     PUBLIC_BASE_URL: str = "http://localhost:8000"
@@ -143,6 +160,38 @@ class Settings(BaseSettings):
     WS_SEND_TIMEOUT_SECONDS: float = 2.0
     WS_BROADCAST_BATCH_SIZE: int = 100
     WS_SOCKET_QUEUE_SIZE: int = 128
+
+    # Helpdesk left-column updates are global, but they do not need one frame
+    # per message. Dirty customer ids are coalesced and batch-serialized before
+    # one websocket event is sent to all operators.
+    HELPDESK_WS_COALESCE_MS: int = 250
+    HELPDESK_WS_COALESCE_BATCH_SIZE: int = 250
+
+    # Admission control for synchronous Helpdesk HTTP work. These guards run
+    # before FastAPI enters its worker thread pool / SQLAlchemy pool.
+    HELPDESK_HTTP_MAX_CONCURRENT: int = 10
+    HELPDESK_HTTP_QUEUE_TIMEOUT_MS: int = 500
+    HELPDESK_WRITE_MAX_CONCURRENT: int = 4
+    HELPDESK_WRITE_QUEUE_TIMEOUT_MS: int = 500
+    HELPDESK_ASSIGNMENT_POLL_SECONDS: float = 1.0
+    HELPDESK_ASSIGNMENT_BATCH_SIZE: int = 100
+    HELPDESK_MEDIA_DOWNLOAD_TIMEOUT_SECONDS: int = 60
+    VALKEY_STREAM_HELPDESK_MEDIA_KEY: str = "helpdesk:media"
+    VALKEY_STREAM_HELPDESK_MEDIA_GROUP: str = "helpdesk-media-workers"
+    VALKEY_STREAM_HELPDESK_MEDIA_CONSUMER: str = "helpdesk-media-consumer-1"
+    VALKEY_STREAM_HELPDESK_MEDIA_BATCH_SIZE: int = 20
+    VALKEY_STREAM_HELPDESK_MEDIA_BLOCK_MS: int = 5000
+    VALKEY_STREAM_HELPDESK_MEDIA_MAX_LEN: int = 100000
+
+    # Audit transport / Valkey Stream
+    AUDIT_TRANSPORT: str = "local"
+
+    VALKEY_STREAM_AUDIT_KEY: str = "audit:stream"
+    VALKEY_STREAM_AUDIT_GROUP: str = "audit-workers"
+    VALKEY_STREAM_AUDIT_CONSUMER: str = "audit-consumer-1"
+    VALKEY_STREAM_AUDIT_BATCH_SIZE: int = 100
+    VALKEY_STREAM_AUDIT_BLOCK_MS: int = 5000
+    VALKEY_STREAM_AUDIT_MAX_LEN: int = 100000
 
     # Metrics transport / Valkey Stream
     METRICS_TRANSPORT: str = "local"
@@ -175,9 +224,55 @@ class Settings(BaseSettings):
     # Stream retry
     VALKEY_STREAM_MAX_RETRIES: int = 3
 
+    # Constructor runtime inbound queue / worker
+    VALKEY_STREAM_CONSTRUCTOR_RUNTIME_KEY: str = "constructor:runtime"
+    VALKEY_STREAM_CONSTRUCTOR_RUNTIME_GROUP: str = "constructor-runtime-workers"
+    VALKEY_STREAM_CONSTRUCTOR_RUNTIME_CONSUMER: str = "constructor-runtime-consumer-1"
+    VALKEY_STREAM_CONSTRUCTOR_RUNTIME_BATCH_SIZE: int = 50
+    VALKEY_STREAM_CONSTRUCTOR_RUNTIME_BLOCK_MS: int = 5000
+    VALKEY_STREAM_CONSTRUCTOR_RUNTIME_MAX_LEN: int = 100000
+
     # User notifications
     NOTIFICATIONS_TTL_SECONDS: int = 172800
     NOTIFICATIONS_MAX_PER_USER: int = 100
+
+    AUDIT_WS_VALKEY_CHANNEL: str = "audit:ws:updated"
+
+    TELEGRAM_CONSTRUCTOR_BOT_TOKEN: str | None = None
+
+    # Telegram transport queue / worker
+    TELEGRAM_TRANSPORT_BOT_TOKEN: str | None = None
+    TELEGRAM_TRANSPORT_RATE_LIMIT_PER_SECOND: int = 30
+    TELEGRAM_TRANSPORT_DOCUMENT_MAX_MB: int = 10
+    TELEGRAM_TRANSPORT_AUDIO_MAX_MB: int = 20
+    TELEGRAM_TRANSPORT_VOICE_MAX_MB: int = 1
+    TELEGRAM_TRANSPORT_VIDEO_NOTE_MAX_SECONDS: int = 60
+
+    VALKEY_STREAM_TELEGRAM_TRANSPORT_KEY: str = "transport:telegram:send"
+    VALKEY_STREAM_TELEGRAM_TRANSPORT_GROUP: str = "telegram-transport-workers"
+    VALKEY_STREAM_TELEGRAM_TRANSPORT_CONSUMER: str = "telegram-transport-consumer-1"
+    VALKEY_STREAM_TELEGRAM_TRANSPORT_BATCH_SIZE: int = 30
+    VALKEY_STREAM_TELEGRAM_TRANSPORT_BLOCK_MS: int = 5000
+    VALKEY_STREAM_TELEGRAM_TRANSPORT_MAX_LEN: int = 100000
+
+    # Telegram inbound queue / worker. Webhooks only authenticate and enqueue;
+    # the dedicated worker owns Helpdesk/Constructor persistence so inbound bursts
+    # cannot consume the API process DB pool. Active Helpdesk messages are
+    # micro-batched into one transaction per batch.
+    VALKEY_STREAM_TELEGRAM_INBOUND_KEY: str = "transport:telegram:inbound"
+    VALKEY_STREAM_TELEGRAM_INBOUND_GROUP: str = "telegram-inbound-workers"
+    VALKEY_STREAM_TELEGRAM_INBOUND_CONSUMER: str = "telegram-inbound-consumer-1"
+    VALKEY_STREAM_TELEGRAM_INBOUND_BATCH_SIZE: int = 100
+    VALKEY_STREAM_TELEGRAM_INBOUND_BLOCK_MS: int = 1000
+    VALKEY_STREAM_TELEGRAM_INBOUND_MAX_LEN: int = 250000
+    TELEGRAM_INBOUND_BACKPRESSURE_MAX_DEPTH: int = 200000
+    TELEGRAM_INBOUND_DEPTH_CACHE_MS: int = 100
+    TELEGRAM_INBOUND_MICROBATCH_MAX_SIZE: int = 100
+    TELEGRAM_INBOUND_MICROBATCH_WAIT_MS: int = 20
+    TELEGRAM_WEBHOOK_AUTH_CACHE_SECONDS: float = 5.0
+    TELEGRAM_WEBHOOK_AUTH_STALE_SECONDS: float = 60.0
+    TELEGRAM_WEBHOOK_ENQUEUE_IO_WORKERS: int = 32
+    TELEGRAM_WEBHOOK_MAX_BODY_BYTES: int = 1048576
 
     model_config = SettingsConfigDict(
         env_file=".env",
@@ -193,6 +288,7 @@ class Settings(BaseSettings):
         for value_field, file_field in (
             ("POSTGRES_PASSWORD", "POSTGRES_PASSWORD_FILE"),
             ("SECRET_KEY", "SECRET_KEY_FILE"),
+            ("DATA_ENCRYPTION_KEY", "DATA_ENCRYPTION_KEY_FILE"),
             ("CLICKHOUSE_PASSWORD", "CLICKHOUSE_PASSWORD_FILE"),
         ):
             file_path = getattr(self, file_field, None)
@@ -204,6 +300,26 @@ class Settings(BaseSettings):
                 continue
             if value:
                 setattr(self, value_field, value)
+
+        if str(self.ENVIRONMENT or "").lower() == "production":
+            weak = []
+            if self.POSTGRES_PASSWORD == "postgres":
+                weak.append("POSTGRES_PASSWORD")
+            if self.SECRET_KEY == "change-this-secret-key" or len(str(self.SECRET_KEY)) < 32:
+                weak.append("SECRET_KEY")
+            if self.CLICKHOUSE_PASSWORD == "slime_password":
+                weak.append("CLICKHOUSE_PASSWORD")
+            if not self.VALKEY_PASSWORD or len(str(self.VALKEY_PASSWORD)) < 24:
+                weak.append("VALKEY_PASSWORD")
+            if self.DATA_ENCRYPTION_KEY is not None and len(str(self.DATA_ENCRYPTION_KEY)) < 32:
+                weak.append("DATA_ENCRYPTION_KEY")
+            seed_password = str(self.SEED_ADMIN_PASSWORD or "")
+            if not seed_password or seed_password == "admin123" or len(seed_password) < 12:
+                weak.append("SEED_ADMIN_PASSWORD")
+            if weak:
+                raise ValueError(
+                    "Unsafe production secrets: " + ", ".join(sorted(set(weak)))
+                )
         return self
 
     @property

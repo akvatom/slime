@@ -9,6 +9,29 @@ from app.core.security import create_refresh_token, hash_token
 from app.models.core.user import User
 
 
+_ROTATE_REFRESH_LUA = r"""
+local mapped_session_id = redis.call('GET', KEYS[1])
+if not mapped_session_id or mapped_session_id ~= ARGV[1] then
+    return 0
+end
+
+local raw_session = redis.call('GET', KEYS[2])
+if not raw_session then
+    return 0
+end
+
+local ok, session = pcall(cjson.decode, raw_session)
+if not ok or tostring(session['token_hash'] or '') ~= ARGV[2] then
+    return 0
+end
+
+redis.call('DEL', KEYS[1])
+redis.call('SETEX', KEYS[2], tonumber(ARGV[3]), ARGV[4])
+redis.call('SETEX', KEYS[3], tonumber(ARGV[3]), ARGV[1])
+return 1
+"""
+
+
 def now_utc() -> datetime:
     return datetime.now(UTC)
 
@@ -82,8 +105,9 @@ class ValkeyTokenService:
 
         return session_id, refresh_token
 
-    def _store_session(
+    def _build_session_payload(
         self,
+        *,
         session_id: str,
         refresh_token: str,
         user: User,
@@ -92,11 +116,10 @@ class ValkeyTokenService:
         auth_method: str = "password",
         login_source: str = "site",
         metadata: dict | None = None,
-    ) -> None:
+    ) -> tuple[dict, int]:
         now = now_utc()
         expires_at = now + timedelta(minutes=settings.REFRESH_TOKEN_EXPIRE_MINUTES)
         device_info = parse_device(user_agent)
-
         payload = {
             "session_id": session_id,
             "token_hash": hash_token(refresh_token),
@@ -115,8 +138,29 @@ class ValkeyTokenService:
             "last_activity": now.isoformat(),
             "expires_at": expires_at.isoformat(),
         }
+        return payload, int(settings.REFRESH_TOKEN_EXPIRE_MINUTES * 60)
 
-        ttl = settings.REFRESH_TOKEN_EXPIRE_MINUTES * 60
+    def _store_session(
+        self,
+        session_id: str,
+        refresh_token: str,
+        user: User,
+        ip_address: str | None = None,
+        user_agent: str | None = None,
+        auth_method: str = "password",
+        login_source: str = "site",
+        metadata: dict | None = None,
+    ) -> None:
+        payload, ttl = self._build_session_payload(
+            session_id=session_id,
+            refresh_token=refresh_token,
+            user=user,
+            ip_address=ip_address,
+            user_agent=user_agent,
+            auth_method=auth_method,
+            login_source=login_source,
+            metadata=metadata,
+        )
 
         valkey_client.setex(
             self._session_key(session_id),
@@ -194,13 +238,16 @@ class ValkeyTokenService:
         if not session:
             return None
 
-        old_refresh_key = self._refresh_key(refresh_token)
-        valkey_client.delete(old_refresh_key)
+        session_id = str(session.get("session_id") or "")
+        if not session_id:
+            return None
 
-        session_id = session["session_id"]
+        old_hash = hash_token(refresh_token)
+        if str(session.get("token_hash") or "") != old_hash:
+            return None
+
         new_refresh_token = create_refresh_token()
-
-        self._store_session(
+        payload, ttl = self._build_session_payload(
             session_id=session_id,
             refresh_token=new_refresh_token,
             user=user,
@@ -210,6 +257,20 @@ class ValkeyTokenService:
             login_source=login_source or session.get("login_source") or "site",
             metadata=metadata if metadata is not None else session.get("metadata") or {},
         )
+
+        rotated = valkey_client.eval(
+            _ROTATE_REFRESH_LUA,
+            3,
+            self._refresh_key(refresh_token),
+            self._session_key(session_id),
+            self._refresh_key(new_refresh_token),
+            session_id,
+            old_hash,
+            ttl,
+            json.dumps(payload, ensure_ascii=False),
+        )
+        if int(rotated or 0) != 1:
+            return None
 
         return session_id, new_refresh_token
 
@@ -258,19 +319,40 @@ class ValkeyTokenService:
         return deleted_count
 
     def list_sessions(self) -> list[dict]:
+        # SCAN COUNT is a hint, not a limit. Keep the read pipeline bounded
+        # independently, and never cache session payloads across requests.
         result = []
+        seen = set()
+        batch = []
+
+        def load_batch(keys):
+            # GET (rather than MGET) preserves wrong-type error semantics.
+            # A key may expire or be revoked between SCAN and GET.
+            with valkey_client.pipeline(transaction=False) as pipe:
+                for key in keys:
+                    pipe.get(key)
+                values = pipe.execute()
+            for raw in values:
+                if not raw:
+                    continue
+                item = json.loads(raw)
+                item.setdefault("auth_method", "password")
+                item.setdefault("login_source", "site")
+                item.setdefault("metadata", {})
+                result.append(item)
 
         for key in valkey_client.scan_iter(
-            f"{settings.VALKEY_PREFIX}:session:*"
+            f"{settings.VALKEY_PREFIX}:session:*", count=256
         ):
-            raw = valkey_client.get(key)
-            if not raw:
+            # SCAN can return the same key more than once.
+            if key in seen:
                 continue
-
-            item = json.loads(raw)
-            item.setdefault("auth_method", "password")
-            item.setdefault("login_source", "site")
-            item.setdefault("metadata", {})
-            result.append(item)
+            seen.add(key)
+            batch.append(key)
+            if len(batch) >= 128:
+                load_batch(batch)
+                batch.clear()
+        if batch:
+            load_batch(batch)
 
         return sorted(result, key=lambda item: item.get("created_at", ""), reverse=True)

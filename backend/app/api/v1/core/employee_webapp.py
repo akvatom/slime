@@ -3,6 +3,8 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_db
 from app.core.permissions import require_flag
+from app.core.config import settings
+from app.core.rate_limit import get_client_ip
 from app.core.audit import audit_event
 from app.models.core.user import User
 from app.schemas.core.employee_webapp import (
@@ -115,10 +117,16 @@ def get_runtime_bootstrap(
     authorization: str | None = Header(default=None),
     db: Session = Depends(get_db),
 ):
+    # In production a caller must not enumerate arbitrary role layouts through
+    # the public bootstrap endpoint. Explicit role previews remain available on
+    # /runtime/preview for authorized admins and here only in non-production.
+    if str(settings.ENVIRONMENT or "").lower() == "production":
+        role_id = None
+
     # If an Employee WebApp device token is present, use the linked user's role
     # by default. This makes the authorized WebApp match the role layout that was
     # configured in the admin constructor instead of falling back to the default
-    # core-only layout. The explicit role_id remains for dev/legacy previews.
+    # core-only layout.
     token = ""
     if authorization and authorization.lower().startswith("bearer "):
         token = authorization.split(" ", 1)[1].strip()
@@ -134,12 +142,8 @@ def get_runtime_bootstrap(
 
 
 def get_request_ip(request: Request) -> str | None:
-    return (
-        request.headers.get("cf-connecting-ip")
-        or request.headers.get("x-real-ip")
-        or (request.headers.get("x-forwarded-for") or "").split(",")[0].strip()
-        or (request.client.host if request.client else None)
-    )
+    # Forwarded headers are normalized only at the trusted reverse-proxy boundary.
+    return get_client_ip(request)
 
 
 @router.post("/auth/telegram", response_model=EmployeeWebAppAuthOut)

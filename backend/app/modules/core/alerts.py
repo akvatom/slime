@@ -10,6 +10,8 @@ from app.core.db import SessionLocal
 from app.core.valkey import valkey_client
 from app.models.core.alert_channel import AlertChannel
 from app.models.core.alert_rule import AlertRule
+from app.services.core.alert_service import decode_channel_config, encode_channel_config
+from app.core.secret_box import is_encrypted_secret_value
 from app.modules.core.notification_producer import emit_notification
 
 
@@ -68,7 +70,12 @@ def notify_channels(db: Session, payload: AlertPayload) -> None:
 
     for channel in channels:
         try:
-            config = json.loads(channel.config_json) if channel.config_json else {}
+            if channel.config_json and not is_encrypted_secret_value(channel.config_json):
+                legacy = decode_channel_config(channel.config_json)
+                channel.config_json = encode_channel_config(legacy)
+                db.commit()
+                db.refresh(channel)
+            config = decode_channel_config(channel.config_json) if channel.config_json else {}
 
             emit_notification(
                 channel=channel.type,

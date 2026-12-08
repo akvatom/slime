@@ -13,7 +13,7 @@ class TelegramSender:
         bot_token: str | None = None,
         remove_keyboard: bool = False,
     ) -> dict:
-        token = bot_token or settings.TELEGRAM_BOT_TOKEN
+        token = bot_token or settings.TELEGRAM_CONSTRUCTOR_BOT_TOKEN
 
         if not token:
             return {

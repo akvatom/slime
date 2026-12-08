@@ -105,7 +105,7 @@ def _request_rate_limit_sync(*, path: str, ip: str, auth_header: str, user_agent
             reason="burst_anon",
         )
         check_rate_limit(
-            valkey_key("rate", "ip", "general", ip, ua_hash),
+            valkey_key("rate", "ip", "general", ip),
             limit=settings.RATE_LIMIT_ANON_LIMIT,
             window_seconds=settings.RATE_LIMIT_ANON_WINDOW_SECONDS,
             ip=ip,
@@ -318,6 +318,8 @@ def rate_limit_by_ip(
     name: str,
     limit: int,
     window_seconds: int,
+    *,
+    include_user_agent: bool = True,
 ):
     def dependency(request: Request):
         ip = get_client_ip(request)
@@ -343,8 +345,13 @@ def rate_limit_by_ip(
         if is_whitelisted_ip(ip):
             return
 
-        ua_hash = get_user_agent_hash(request)
-        key = valkey_key("rate", "ip", name, ip, ua_hash)
+        if include_user_agent:
+            ua_hash = get_user_agent_hash(request)
+            key = valkey_key("rate", "ip", name, ip, ua_hash)
+        else:
+            # Authentication endpoints must not let a caller reset the bucket by
+            # rotating the fully client-controlled User-Agent header.
+            key = valkey_key("rate", "ip", name, ip)
 
         check_rate_limit(
             key,
@@ -393,7 +400,7 @@ def rate_limit_by_user(
                         "retry_after_seconds": valkey_client.ttl(get_ban_key(ip)),
                     },
                 )
-            key = valkey_key("rate", "ip", name, ip, ua_hash)
+            key = valkey_key("rate", "ip", name, ip)
             abuse_ip = ip
 
         check_rate_limit(

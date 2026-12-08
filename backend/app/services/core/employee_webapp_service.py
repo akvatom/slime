@@ -1,13 +1,16 @@
 from __future__ import annotations
 
+import hashlib
 import re
 import secrets
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from fastapi import HTTPException, status
+from valkey.exceptions import ValkeyError
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.core.employee_webapp_registry import (
     CORE_EMPLOYEE_WEBAPP_EDITABLE_SECTION_KEYS,
     CORE_EMPLOYEE_WEBAPP_QR_CARD_KEY,
@@ -16,6 +19,8 @@ from app.core.employee_webapp_registry import (
     employee_webapp_registry,
 )
 from app.core.security import hash_token
+from app.core.valkey import valkey_client
+from app.core.valkey_keys import valkey_key
 from app.core.geo_policy import require_geo_if_role_requires_it
 from app.core.audit import audit_event
 from app.models.core.employee_webapp_custom_section import EmployeeWebAppCustomSection
@@ -552,6 +557,31 @@ class EmployeeWebAppService:
 
 
     @staticmethod
+    def _consume_telegram_init_data_once(signed_fingerprint: str) -> None:
+        """Reject replay of Telegram initData when binding a new WebApp device.
+
+        Existing bound devices authenticate with their long-lived device token,
+        so replay protection is only consumed for the initial device binding.
+        """
+        digest = hashlib.sha256(str(signed_fingerprint or "").encode("utf-8")).hexdigest()
+        ttl = max(60, int(settings.TELEGRAM_WEBAPP_INIT_DATA_MAX_AGE_SECONDS or 900))
+        key = valkey_key("employee_webapp", "telegram_init_data", "used", digest)
+
+        try:
+            accepted = bool(valkey_client.set(key, "1", nx=True, ex=ttl))
+        except ValkeyError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Employee WebApp replay protection is temporarily unavailable",
+            ) from exc
+
+        if not accepted:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Telegram WebApp initData has already been used for device binding",
+            )
+
+    @staticmethod
     def authenticate_telegram_webapp(
         db: Session,
         init_data: str,
@@ -606,6 +636,11 @@ class EmployeeWebAppService:
             geo,
             action="Employee WebApp authorization",
         )
+
+        if not (device_token or "").strip():
+            EmployeeWebAppService._consume_telegram_init_data_once(
+                str(verified.get("hash") or "")
+            )
 
         webapp_metadata = {
             "telegram_username": telegram_user.get("username"),

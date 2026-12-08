@@ -15,6 +15,8 @@ from botocore.exceptions import BotoCoreError, ClientError
 from sqlalchemy.orm import Session
 
 from app.core.secret_box import decrypt_secret, encrypt_secret
+from app.core.config import settings
+from app.core.url_security import validate_external_http_url
 from app.models.core.file_storage import CoreFile
 from app.models.core.storage_profile import CoreStorageProfile
 
@@ -33,6 +35,15 @@ class PreparedUpload:
 class StorageService:
     def __init__(self, db: Session):
         self.db = db
+
+    @staticmethod
+    def _validate_endpoints(endpoint_url: str | None, public_endpoint_url: str | None = None) -> None:
+        validate_external_http_url(
+            str(endpoint_url or ""),
+            allow_private=bool(settings.STORAGE_ALLOW_PRIVATE_ENDPOINTS),
+        )
+        if public_endpoint_url:
+            validate_external_http_url(str(public_endpoint_url), allow_private=False)
 
     @staticmethod
     def serialize_profile(row: CoreStorageProfile) -> dict:
@@ -73,6 +84,7 @@ class StorageService:
     def create_profile(self, payload, actor_user_id: int | None = None) -> CoreStorageProfile:
         data = payload.model_dump()
         secret = data.pop("secret_key")
+        self._validate_endpoints(data.get("endpoint_url"), data.get("public_endpoint_url"))
         if data.get("is_default"):
             self.db.query(CoreStorageProfile).update({CoreStorageProfile.is_default: False}, synchronize_session=False)
         elif not self.db.query(CoreStorageProfile.id).first():
@@ -85,6 +97,9 @@ class StorageService:
     def update_profile(self, row: CoreStorageProfile, payload) -> CoreStorageProfile:
         data = payload.model_dump(exclude_unset=True)
         secret = data.pop("secret_key", None)
+        next_endpoint = data.get("endpoint_url", row.endpoint_url)
+        next_public_endpoint = data.get("public_endpoint_url", row.public_endpoint_url)
+        self._validate_endpoints(next_endpoint, next_public_endpoint)
         if data.get("is_default") is True:
             self.db.query(CoreStorageProfile).filter(CoreStorageProfile.id != row.id).update({CoreStorageProfile.is_default: False}, synchronize_session=False)
         for key, value in data.items():
@@ -212,6 +227,7 @@ class StorageService:
         return client
 
     def test_profile(self, row: CoreStorageProfile) -> dict:
+        self._validate_endpoints(row.endpoint_url, row.public_endpoint_url)
         client = self._ensure_bucket(row)
         probe = f"slime-storage-test/{uuid.uuid4().hex}.txt"
         compatibility_fallback = False
@@ -269,6 +285,28 @@ class StorageService:
         detected_mime = str(mime_type or "").strip() or mimetypes.guess_type(safe_name)[0]
         return PreparedUpload(spool, digest.hexdigest(), size, safe_name, detected_mime)
 
+    @staticmethod
+    def validate_helpdesk_media(prepared: PreparedUpload, kind: str) -> None:
+        prepared.fileobj.seek(0)
+        head = prepared.fileobj.read(32)
+        prepared.fileobj.seek(0)
+        mime = (prepared.mime_type or "").lower()
+        kind = str(kind or "document").lower()
+        if kind == "photo":
+            valid = head.startswith(b"\xff\xd8\xff") or head.startswith(b"\x89PNG\r\n\x1a\n") or (head.startswith(b"RIFF") and head[8:12] == b"WEBP")
+            if not valid:
+                raise ValueError("Photo must be JPEG, PNG or WebP")
+        elif kind == "video":
+            if len(head) < 12 or head[4:8] != b"ftyp":
+                raise ValueError("Video must be an MP4/QuickTime container")
+        elif kind == "voice":
+            is_ogg = head.startswith(b"OggS")
+            is_mp3 = head.startswith(b"ID3") or (len(head) >= 2 and head[0] == 0xFF and (head[1] & 0xE0) == 0xE0)
+            is_m4a = len(head) >= 12 and head[4:8] == b"ftyp"
+            if not (is_ogg or is_mp3 or is_m4a or mime in {"audio/ogg", "audio/opus", "audio/mpeg", "audio/mp3", "audio/mp4", "audio/x-m4a"}):
+                raise ValueError("Voice message must be OGG/Opus, MP3 or M4A")
+        elif kind != "document":
+            raise ValueError("Unsupported Helpdesk attachment type")
 
     def store_prepared(self, prepared: PreparedUpload, *, owner_type: str, owner_id: str, created_by_user_id: int | None, profile: CoreStorageProfile | None = None, metadata: dict | None = None) -> CoreFile:
         profile = profile or self.get_default_profile(required=True)

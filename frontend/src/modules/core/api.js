@@ -30,24 +30,19 @@ export async function loginRequest(username, password, otpCode = "", rememberDev
         }),
     });
 }
-export async function refreshTokenRequest(refreshToken) {
+export async function refreshTokenRequest() {
     return apiRequest("/auth/refresh", {
         method: "POST",
-        body: JSON.stringify({
-            refresh_token: refreshToken,
-        }),
-    });
+        body: JSON.stringify({}),
+    }, false);
 }
-export async function logoutRequest(refreshToken) {
+export async function logoutRequest() {
     const result = await apiRequest("/auth/logout", {
         method: "POST",
-        body: JSON.stringify({
-            refresh_token: refreshToken,
-        }),
-    });
+        body: JSON.stringify({}),
+    }, false);
 
     clearApiCache();
-
     return result;
 }
 export async function startQrLoginRequest() {
@@ -366,9 +361,13 @@ export async function getTwoFactorStatusRequest() {
         method: "GET",
     });
 }
-export async function setupTwoFactorRequest() {
+export async function setupTwoFactorRequest(currentPassword, currentCode = "") {
     return apiRequest("/account/2fa/setup", {
         method: "POST",
+        body: JSON.stringify({
+            current_password: currentPassword,
+            current_code: currentCode || null,
+        }),
     });
 }
 export async function confirmTwoFactorRequest(code) {
@@ -377,10 +376,10 @@ export async function confirmTwoFactorRequest(code) {
         body: JSON.stringify({ code }),
     });
 }
-export async function disableTwoFactorRequest(code) {
+export async function disableTwoFactorRequest(currentPassword, code) {
     return apiRequest("/account/2fa/disable", {
         method: "POST",
-        body: JSON.stringify({ code }),
+        body: JSON.stringify({ current_password: currentPassword, code }),
     });
 }
 export async function regenerateTwoFactorBackupCodesRequest(code) {
@@ -424,8 +423,19 @@ export async function getStreamDlqRequest(name, limit = 50) {
         method: "GET",
     });
 }
-export async function replayStreamDlqMessageRequest(name, messageId) {
-    return apiRequest(`/streams/${name}/dlq/${encodeURIComponent(messageId)}/replay`, {
+export async function getStreamDlqPageRequest(name, limit = 25, before = "") {
+    const params = new URLSearchParams();
+    params.set("limit", String(limit));
+    if (before) {
+        params.set("before", before);
+    }
+    return apiRequest(`/streams/${name}/dlq-page?${params.toString()}`, {
+        method: "GET",
+    });
+}
+export async function replayStreamDlqMessageRequest(name, messageId, force = false) {
+    const suffix = force ? "?force=true" : "";
+    return apiRequest(`/streams/${name}/dlq/${encodeURIComponent(messageId)}/replay${suffix}`, {
         method: "POST",
     });
 }

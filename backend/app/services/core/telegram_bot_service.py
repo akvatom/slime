@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.models.core.telegram_bot_settings import TelegramBotSettings
 from app.core.config import settings
+from app.core.secret_box import decrypt_secret_value, encrypt_secret_value, is_encrypted_secret_value
 
 
 def mask_secret(value: str | None) -> str | None:
@@ -34,7 +35,7 @@ class TelegramBotService:
         if not row:
             row = TelegramBotSettings(
                 enabled=False,
-                webhook_secret=self.generate_secret(),
+                webhook_secret=encrypt_secret_value(self.generate_secret()),
             )
             self.db.add(row)
             self.db.commit()
@@ -88,7 +89,14 @@ class TelegramBotService:
         changed = False
 
         if not row.webhook_secret:
-            row.webhook_secret = self.generate_secret()
+            row.webhook_secret = encrypt_secret_value(self.generate_secret())
+            changed = True
+        elif not is_encrypted_secret_value(row.webhook_secret):
+            row.webhook_secret = encrypt_secret_value(row.webhook_secret)
+            changed = True
+
+        if row.bot_token and not is_encrypted_secret_value(row.bot_token):
+            row.bot_token = encrypt_secret_value(row.bot_token)
             changed = True
 
         if not self.extract_path_token(row.webhook_url):
@@ -111,7 +119,7 @@ class TelegramBotService:
             return {"ok": False, "error": "PUBLIC_BASE_URL is empty"}
 
         row.webhook_url = webhook_url
-        row.webhook_secret = self.generate_secret()
+        row.webhook_secret = encrypt_secret_value(self.generate_secret())
         self.db.commit()
         self.db.refresh(row)
 
@@ -122,10 +130,12 @@ class TelegramBotService:
         return bool(expected and hmac.compare_digest(expected, path_token or ""))
 
     def get_bot_token(self, row: TelegramBotSettings) -> str | None:
-        return row.bot_token or settings.TELEGRAM_BOT_TOKEN
+        stored = decrypt_secret_value(row.bot_token)
+        return stored or settings.TELEGRAM_BOT_TOKEN
 
     def get_webhook_secret(self, row: TelegramBotSettings) -> str | None:
-        return row.webhook_secret or settings.TELEGRAM_WEBHOOK_SECRET
+        stored = decrypt_secret_value(row.webhook_secret)
+        return stored or settings.TELEGRAM_WEBHOOK_SECRET
 
     def get_webhook_url(self, row: TelegramBotSettings) -> str | None:
         return row.webhook_url or settings.TELEGRAM_WEBHOOK_URL
@@ -173,7 +183,7 @@ class TelegramBotService:
         except (TypeError, ValueError):
             return None
 
-        if auth_date <= 0 or time.time() - auth_date > 86400:
+        if auth_date <= 0 or time.time() - auth_date > max(60, int(settings.TELEGRAM_WEBAPP_INIT_DATA_MAX_AGE_SECONDS or 900)):
             return None
 
         user_raw = (parsed.get("user") or [None])[0]
@@ -183,6 +193,10 @@ class TelegramBotService:
             "user": user,
             "auth_date": auth_date_raw,
             "query_id": (parsed.get("query_id") or [None])[0],
+            # Stable signed fingerprint used by Employee WebApp device-binding
+            # replay protection. Unlike the raw query string, this cannot be
+            # changed by merely reordering query parameters.
+            "hash": received_hash,
         }
 
     def update_settings(self, data) -> dict:
@@ -191,7 +205,7 @@ class TelegramBotService:
         row.enabled = data.enabled
 
         if data.bot_token:
-            row.bot_token = data.bot_token.strip()
+            row.bot_token = encrypt_secret_value(data.bot_token.strip())
 
         self.ensure_webhook_credentials(row)
         self.db.commit()
@@ -241,7 +255,7 @@ class TelegramBotService:
 
         if not webhook_secret:
             webhook_secret = self.generate_secret()
-            row.webhook_secret = webhook_secret
+            row.webhook_secret = encrypt_secret_value(webhook_secret)
             self.db.commit()
             self.db.refresh(row)
 

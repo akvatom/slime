@@ -1,6 +1,10 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import { useModalOwner, activeModalOwner } from "./modalScope";
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { CalendarDays, Check, ChevronLeft, ChevronRight, Clock, X } from "lucide-react";
 import { triggerSlimeSplash } from "./slimeSplash";
+import { useI18n } from "../../app/i18n";
+import { formatPickerDisplay } from "../i18n/locale.js";
 
 const MONTHS = [
     "Январь",
@@ -69,13 +73,6 @@ function formatDateTimeValue(date) {
     ].join("-") + `T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
-function formatDisplay(date, dateOnly = false) {
-    if (!date) return "";
-
-    const dateValue = `${pad(date.getDate())}.${pad(date.getMonth() + 1)}.${date.getFullYear()}`;
-    return dateOnly ? dateValue : `${dateValue} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
-}
-
 function getCalendarDays(viewDate) {
     const year = viewDate.getFullYear();
     const month = viewDate.getMonth();
@@ -115,17 +112,47 @@ function normalizeMinute(value) {
     return pad(Math.min(59, Math.max(0, number)));
 }
 
+// Position in viewport coordinates, independently of scrollable modal bodies.
+function getMenuPosition(rect, naturalHeight, viewportWidth, viewportHeight, placement) {
+    const margin = 12;
+    const gap = 8;
+    const width = Math.max(0, Math.min(356, viewportWidth - margin * 2));
+    const maxHeight = Math.max(0, viewportHeight - margin * 2);
+    const height = Math.min(naturalHeight, maxHeight);
+    const above = rect.top - gap - margin;
+    const below = viewportHeight - margin - rect.bottom - gap;
+    const preferTop = placement === "top";
+    const useTop = preferTop
+        ? (above >= height || (below < height && above >= below))
+        : (below < height && (above >= height || above > below));
+    const desiredTop = useTop ? rect.top - gap - height : rect.bottom + gap;
+    return {
+        left: Math.max(margin, Math.min(rect.left, viewportWidth - margin - width)),
+        top: Math.max(margin, Math.min(desiredTop, viewportHeight - margin - height)),
+        width,
+        maxHeight,
+    };
+}
+
 export default function DateTimePicker({
     value,
     onChange,
-    placeholder = "дд.мм.гггг --:--",
+    placeholder,
     disabled = false,
     className = "",
+    id,
+    "aria-describedby": describedBy,
+    "aria-invalid": invalid,
+    "aria-labelledby": labelledBy,
     defaultTime = "00:00",
     menuPlacement = "top",
     dateOnly = false,
 }) {
+    const modalOwner = useModalOwner();
+    const { intlLocale, t } = useI18n();
     const rootRef = useRef(null);
+    const triggerRef = useRef(null);
+    const menuRef = useRef(null);
     const selectedDate = useMemo(() => parseDateTime(value), [value]);
     const [open, setOpen] = useState(false);
     const [viewDate, setViewDate] = useState(() => selectedDate || new Date());
@@ -142,28 +169,86 @@ export default function DateTimePicker({
     }, [selectedDate]);
 
     useEffect(() => {
-        if (!open) return undefined;
+        if (disabled) setOpen(false);
+    }, [disabled]);
 
-        function handleDocumentClick(event) {
-            if (!rootRef.current?.contains(event.target)) {
-                setOpen(false);
+    useLayoutEffect(() => {
+        if (!open || disabled) return undefined;
+        const anchor = triggerRef.current;
+        const menu = menuRef.current;
+        if (!anchor || !menu) return undefined;
+
+        let frame = 0;
+        let disposed = false;
+        // Cache clipping ancestors: a portal must not outlive a scrolled-away trigger.
+        const clippingAncestors = [];
+        // A fixed modal is not clipped by the page's scroll containers outside it.
+        // Only inspect clipping ancestors within the owning modal (or the page for a normal picker).
+        const boundary = anchor.closest(".modal-backdrop") || document.body;
+        for (let parent = anchor.parentElement; parent && parent !== boundary; parent = parent.parentElement) {
+            const style = window.getComputedStyle(parent);
+            if (/(auto|scroll|hidden|clip)/.test(`${style.overflowX} ${style.overflowY}`)) {
+                clippingAncestors.push(parent);
             }
         }
 
+        function positionMenu() {
+            if (disposed) return;
+            const rect = anchor.getBoundingClientRect();
+            const viewportWidth = document.documentElement.clientWidth;
+            const viewportHeight = document.documentElement.clientHeight;
+            const hidden = !anchor.isConnected || !rect.width || !rect.height
+                || rect.bottom <= 0 || rect.top >= viewportHeight
+                || rect.right <= 0 || rect.left >= viewportWidth
+                || anchor.closest(".modal-backdrop-out")
+                || clippingAncestors.some((parent) => {
+                    const bounds = parent.getBoundingClientRect();
+                    return rect.bottom <= bounds.top || rect.top >= bounds.bottom
+                        || rect.right <= bounds.left || rect.left >= bounds.right;
+                });
+            if (hidden) {
+                setOpen(false);
+                return;
+            }
+            const setPx = (key, value) => {
+                const next = `${Math.round(value)}px`;
+                if (menu.style[key] !== next) menu.style[key] = next;
+            };
+            setPx("width", Math.max(0, Math.min(356, viewportWidth - 24)));
+            setPx("maxHeight", Math.max(0, viewportHeight - 24));
+            const naturalHeight = menu.scrollHeight + menu.offsetHeight - menu.clientHeight;
+            const position = getMenuPosition(rect, naturalHeight, viewportWidth, viewportHeight, menuPlacement);
+            setPx("left", position.left);
+            setPx("top", position.top);
+            if (menu.style.visibility !== "visible") menu.style.visibility = "visible";
+            // Track modal animation, layout shifts and scrolling while the picker is open.
+            frame = window.requestAnimationFrame(positionMenu);
+        }
+
+        function handleOutside(event) {
+            if (!rootRef.current?.contains(event.target) && !menu.contains(event.target)) {
+                setOpen(false);
+            }
+        }
         function handleEscape(event) {
-            if (event.key === "Escape") {
-                setOpen(false);
-            }
+            if (!activeModalOwner(modalOwner) || event.key !== "Escape") return;
+            event.preventDefault();
+            event.stopPropagation();
+            setOpen(false);
+            anchor.focus();
         }
 
-        document.addEventListener("mousedown", handleDocumentClick);
-        document.addEventListener("keydown", handleEscape);
-
+        positionMenu();
+        // Capture is needed because Modal stops bubbling mouse events.
+        document.addEventListener("pointerdown", handleOutside, true);
+        document.addEventListener("keydown", handleEscape, true);
         return () => {
-            document.removeEventListener("mousedown", handleDocumentClick);
-            document.removeEventListener("keydown", handleEscape);
+            disposed = true;
+            window.cancelAnimationFrame(frame);
+            document.removeEventListener("pointerdown", handleOutside, true);
+            document.removeEventListener("keydown", handleEscape, true);
         };
-    }, [open]);
+    }, [open, disabled, menuPlacement, modalOwner]);
 
     function commitDate(nextDate, shouldClose = false) {
         onChange?.(dateOnly ? formatDateOnlyValue(nextDate) : formatDateTimeValue(nextDate));
@@ -234,10 +319,13 @@ export default function DateTimePicker({
 
     function clearValue(event) {
         event.stopPropagation();
+        if (disabled) return;
+        triggerRef.current?.focus();
         onChange?.("");
     }
 
-    const displayValue = formatDisplay(selectedDate, dateOnly);
+    const displayValue = formatPickerDisplay(selectedDate, dateOnly, intlLocale);
+    const displayPlaceholder = t(placeholder ?? (dateOnly ? "дд.мм.гггг" : "дд.мм.гггг --:--"));
 
     return (
         <div
@@ -245,39 +333,34 @@ export default function DateTimePicker({
             className={`datetime-picker ${open ? "datetime-picker-open" : ""} ${className}`.trim()}
         >
             <button
+                ref={triggerRef}
+                id={id}
+                aria-describedby={describedBy}
+                aria-invalid={invalid}
+                aria-labelledby={labelledBy}
                 type="button"
-                className="datetime-picker-trigger slime-interactive"
+                aria-expanded={open && !disabled}
+                className={`datetime-picker-trigger slime-interactive ${displayValue && !disabled ? "has-clear" : ""}`.trim()}
                 disabled={disabled}
                 onPointerDown={triggerSlimeSplash}
                 onClick={() => setOpen((prev) => !prev)}
             >
                 <CalendarDays size={16} className="datetime-picker-leading-icon" />
                 <span className={displayValue ? "datetime-picker-value" : "datetime-picker-placeholder"}>
-                    {displayValue || placeholder}
+                    {displayValue || displayPlaceholder}
                 </span>
-                {displayValue ? (
-                    <span
-                        className="datetime-picker-clear"
-                        role="button"
-                        tabIndex={0}
-                        onClick={clearValue}
-                        onKeyDown={(event) => {
-                            if (event.key === "Enter" || event.key === " ") {
-                                clearValue(event);
-                            }
-                        }}
-                    >
-                        <X size={14} />
-                    </span>
-                ) : null}
             </button>
+            {displayValue && !disabled ? (
+                <button type="button" className="datetime-picker-clear" aria-label={t("Очистить дату")} onClick={clearValue}>
+                    <X size={14} aria-hidden="true" />
+                </button>
+            ) : null}
 
-            {open && (
+            {open && !disabled && createPortal(
                 <div
-                    className={[
-                        "datetime-picker-menu",
-                        menuPlacement === "top" ? "datetime-picker-menu-up" : "datetime-picker-menu-down",
-                    ].join(" ")}
+                    ref={menuRef}
+                    data-modal-owner={modalOwner || undefined} className="datetime-picker-menu datetime-picker-menu-portal"
+                    style={{ visibility: "hidden" }}
                 >
                     <div className="datetime-picker-header">
                         <button
@@ -291,7 +374,7 @@ export default function DateTimePicker({
                         </button>
 
                         <div className="datetime-picker-title">
-                            {MONTHS[viewDate.getMonth()]} {viewDate.getFullYear()}
+                            {t(MONTHS[viewDate.getMonth()])} {viewDate.getFullYear()}
                         </div>
 
                         <button
@@ -307,7 +390,7 @@ export default function DateTimePicker({
 
                     <div className="datetime-picker-weekdays">
                         {WEEK_DAYS.map((day) => (
-                            <span key={day}>{day}</span>
+                            <span key={day}>{t(day)}</span>
                         ))}
                     </div>
 
@@ -389,8 +472,11 @@ export default function DateTimePicker({
                             Готово
                         </button>
                     </div>
-                </div>
+                </div>,
+                document.body,
             )}
         </div>
     );
 }
+
+DateTimePicker.fieldControl = true;

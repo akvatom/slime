@@ -1,6 +1,7 @@
 from sqlalchemy.orm import Session
 
 from app.core.db import SessionLocal
+from app.core.config import settings
 from app.core.permissions_cache import clear_permissions_cache
 from app.core.security import hash_password
 from app.models.core.flag import Flag
@@ -126,13 +127,22 @@ def bind_all_flags_to_role(
 
 
 def seed_admin_user(db: Session, role: Role) -> User:
-    user = db.query(User).filter(User.username == "admin").first()
+    username = str(settings.SEED_ADMIN_USERNAME or "").strip()
+    password = str(settings.SEED_ADMIN_PASSWORD or "")
+    full_name = str(settings.SEED_ADMIN_FULL_NAME or "Administrator").strip() or "Administrator"
+
+    if not username:
+        raise RuntimeError("SEED_ADMIN_USERNAME must not be empty")
+    if not password:
+        raise RuntimeError("SEED_ADMIN_PASSWORD must not be empty")
+
+    user = db.query(User).filter(User.username == username).first()
 
     if not user:
         user = User(
-            full_name="Administrator",
-            username="admin",
-            password_hash=hash_password("admin123"),
+            full_name=full_name,
+            username=username,
+            password_hash=hash_password(password),
             is_active=True,
             role_id=role.id,
         )
@@ -140,7 +150,7 @@ def seed_admin_user(db: Session, role: Role) -> User:
         db.flush()
         return user
 
-    # Важно: пароль существующего admin НЕ трогаем
+    # Existing administrator credentials are never overwritten by a seed run.
     if user.role_id != role.id:
         user.role_id = role.id
 
@@ -167,23 +177,30 @@ def seed_admin_access(db: Session) -> tuple[User, Role, list[str]]:
 
 
 def seed_rate_limit_whitelist(db: Session) -> None:
-    defaults = [
-        {"type": "ip", "value": "127.0.0.1"},
-        {"type": "ip", "value": "::1"},
-    ]
+    # Loopback addresses are not valid external client identities in the Docker
+    # deployment and must never bypass the limiter. Remove the historical seed
+    # entries during normal seed/sync runs, then add only explicitly configured
+    # defaults.
+    (
+        db.query(RateLimitWhitelist)
+        .filter(
+            RateLimitWhitelist.type == "ip",
+            RateLimitWhitelist.value.in_(["127.0.0.1", "::1"]),
+        )
+        .delete(synchronize_session=False)
+    )
 
-    for item in defaults:
+    for value in settings.seed_default_whitelist_ips_list:
         exists = (
             db.query(RateLimitWhitelist)
             .filter(
-                RateLimitWhitelist.type == item["type"],
-                RateLimitWhitelist.value == item["value"],
+                RateLimitWhitelist.type == "ip",
+                RateLimitWhitelist.value == value,
             )
             .first()
         )
-
         if not exists:
-            db.add(RateLimitWhitelist(**item))
+            db.add(RateLimitWhitelist(type="ip", value=value))
 
     db.flush()
 
@@ -209,7 +226,7 @@ def main():
 
         print("Seed completed successfully")
         print(f"Admin username: {user.username}")
-        print("Admin password: admin123 (only if admin was created now)")
+        print("Admin password is read from SEED_ADMIN_PASSWORD and is never printed by seed.")
 
         if warnings:
             print("\nWarnings:")

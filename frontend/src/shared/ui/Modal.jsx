@@ -1,9 +1,16 @@
-import React, { useEffect, useRef, useState } from "react";
+import { ModalScope, useModalOwner, topModal, registerModal, belongsToModal, modalTabStops, focusElement } from "./modalScope";
+import React, { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { triggerSlimeSplash } from "./slimeSplash";
 
 const MODAL_EXIT_MS = 260;
 
-export default function Modal({ open, title, onClose, children, footer = null, closeOnBackdrop = true }) {
+export default function Modal({ open, title, onClose, children, footer = null, closeOnBackdrop = true, className = "", shellClassName = "" }) {
+    const modalId = useId();
+    const parentOwner = useModalOwner();
+    const dialogRef = useRef(null);
+    const requestCloseRef = useRef(null);
+    const onCloseRef = useRef(onClose);
+    onCloseRef.current = onClose;
     const [rendered, setRendered] = useState(Boolean(open));
     const [closing, setClosing] = useState(false);
     const closeTimerRef = useRef(null);
@@ -40,7 +47,7 @@ export default function Modal({ open, title, onClose, children, footer = null, c
     }, [open, rendered]);
 
     function requestClose() {
-        if (closing) {
+        if (closing || topModal()?.id !== modalId) {
             return;
         }
 
@@ -49,7 +56,7 @@ export default function Modal({ open, title, onClose, children, footer = null, c
         window.clearTimeout(resetTimerRef.current);
 
         closeTimerRef.current = window.setTimeout(() => {
-            onClose?.();
+            onCloseRef.current?.();
 
             resetTimerRef.current = window.setTimeout(() => {
                 if (openRef.current) {
@@ -59,20 +66,46 @@ export default function Modal({ open, title, onClose, children, footer = null, c
         }, MODAL_EXIT_MS);
     }
 
-    useEffect(() => {
-        if (!rendered || !open) {
-            return undefined;
-        }
+    requestCloseRef.current = requestClose;
 
+    useLayoutEffect(() => {
+        if (!rendered || !dialogRef.current) return undefined;
+        const entry = { id: modalId, parent: parentOwner, element: dialogRef.current };
+        const opener = document.activeElement;
+        const unregister = registerModal(entry);
+        if (topModal() === entry) focusElement(entry.element);
+
+        function handleFocus(event) {
+            if (topModal() === entry && !belongsToModal(entry, event.target)) focusElement(entry.element);
+        }
         function handleKeyDown(event) {
+            if (topModal() !== entry || event.defaultPrevented) return;
             if (event.key === "Escape") {
-                requestClose();
+                event.preventDefault();
+                requestCloseRef.current?.();
+            } else if (event.key === "Tab") {
+                const stops = modalTabStops(entry);
+                const index = stops.indexOf(document.activeElement);
+                const next = index < 0 ? (event.shiftKey ? stops.at(-1) : stops[0]) : stops[(index + (event.shiftKey ? -1 : 1) + stops.length) % stops.length];
+                event.preventDefault();
+                focusElement(next || entry.element, false);
             }
         }
-
+        document.addEventListener("focusin", handleFocus);
         window.addEventListener("keydown", handleKeyDown);
-        return () => window.removeEventListener("keydown", handleKeyDown);
-    }, [open, rendered, closing]);
+        return () => {
+            document.removeEventListener("focusin", handleFocus);
+            window.removeEventListener("keydown", handleKeyDown);
+            const wasTop = topModal() === entry;
+            unregister();
+            if (wasTop) queueMicrotask(() => {
+                const next = topModal();
+                if (next && belongsToModal(next, document.activeElement)) return;
+                if (!next || belongsToModal(next, opener)) focusElement(opener);
+                if (next && !belongsToModal(next, document.activeElement)) focusElement(next.element);
+            });
+        };
+    }, [rendered, modalId, parentOwner]);
 
     if (!rendered) return null;
 
@@ -80,11 +113,11 @@ export default function Modal({ open, title, onClose, children, footer = null, c
         ? "modal-backdrop modal-backdrop-out"
         : "modal-backdrop modal-backdrop-in";
 
-    const modalShellClassName = closing
+    const modalShellClassName = `${closing
         ? "modal-shell modal-shell-out"
-        : "modal-shell modal-shell-in";
+        : "modal-shell modal-shell-in"} ${shellClassName}`.trim();
 
-    const modalClassName = "modal";
+    const modalClassName = `modal ${className}`.trim();
 
     function handleBackdropMouseDown(event) {
         if (!closeOnBackdrop || event.target !== event.currentTarget) {
@@ -95,6 +128,7 @@ export default function Modal({ open, title, onClose, children, footer = null, c
     }
 
     return (
+        <ModalScope.Provider value={modalId}>
         <div
             className={backdropClassName}
             onMouseDown={handleBackdropMouseDown}
@@ -105,13 +139,17 @@ export default function Modal({ open, title, onClose, children, footer = null, c
                 onMouseDown={(event) => event.stopPropagation()}
             >
                 <div
+                    ref={dialogRef}
+                    tabIndex={-1}
+                    data-modal-owner={modalId}
                     className={modalClassName}
                     role="dialog"
                     aria-modal="true"
-                    aria-labelledby={title ? "slime-modal-title" : undefined}
+                    aria-labelledby={title ? `${modalId}-title` : undefined}
+                    aria-label={title ? undefined : "Диалог"}
                 >
                     <div className="modal-header">
-                        <h3 className="modal-title" id="slime-modal-title">{title}</h3>
+                        <h3 className="modal-title" id={`${modalId}-title`}>{title}</h3>
                         <button
                             type="button"
                             className="modal-close slime-interactive"
@@ -135,5 +173,6 @@ export default function Modal({ open, title, onClose, children, footer = null, c
                 </div>
             </div>
         </div>
+        </ModalScope.Provider>
     );
 }

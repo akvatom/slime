@@ -11,13 +11,13 @@ class UserBase(BaseModel):
 
 
 class UserCreate(UserBase):
-    password: str
+    password: str = Field(min_length=8, max_length=256)
 
 
 class UserUpdate(BaseModel):
     full_name: str | None = None
     username: str | None = None
-    password: str | None = None
+    password: str | None = Field(default=None, min_length=8, max_length=256)
     is_active: bool | None = None
     role_id: int | None = None
 

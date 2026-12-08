@@ -5,10 +5,18 @@ export default function Switch({
     onChange,
     disabled = false,
     label,
+    id,
+    "aria-describedby": describedBy,
+    "aria-invalid": invalid,
+    "aria-labelledby": labelledBy,
 }) {
     return (
         <label className="switch">
             <input
+                id={id}
+                aria-describedby={describedBy}
+                aria-invalid={invalid}
+                aria-labelledby={labelledBy}
                 type="checkbox"
                 checked={checked}
                 disabled={disabled}
@@ -25,3 +33,4 @@ export default function Switch({
         </label>
     );
 }
+Switch.fieldControl = true;

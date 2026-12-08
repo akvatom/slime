@@ -16,7 +16,7 @@ x-backend-common: &backend-common
 
 services:
   nginx:
-    image: nginx:1.27-alpine
+    image: nginx:1.30.4-alpine3.24
     container_name: slime_core_nginx
     restart: unless-stopped
     depends_on:
@@ -25,10 +25,15 @@ services:
     ports:
       - "${NGINX_HTTP_PORT:-80}:80"
     volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
       - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+    ulimits:
+      nofile:
+        soft: 131072
+        hard: 131072
 
   db:
-    image: postgres:17
+    image: postgres:17.10
     container_name: slime_core_db
     restart: unless-stopped
     environment:
@@ -40,7 +45,7 @@ services:
     volumes:
       - slime_core_postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-slime}"]
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -49,19 +54,35 @@ services:
     image: valkey/valkey:8.1.8-alpine
     container_name: slime_core_valkey
     restart: unless-stopped
+    env_file:
+      - ${SLIME_ENV_FILE:-.env.example}
     ports:
       - "127.0.0.1:${VALKEY_EXPOSE_PORT:-6379}:6379"
     volumes:
       - slime_core_valkey_data:/data
-    command: valkey-server --appendonly yes
+    command:
+      - sh
+      - -c
+      - |
+        if [ -n "$$VALKEY_PASSWORD" ]; then
+          printf '%s\n' \
+            'appendonly yes' \
+            'user default off' \
+            "user $${VALKEY_USERNAME:-slime} on >$${VALKEY_PASSWORD} ~* &* +@all" \
+            > /tmp/valkey.conf
+          exec valkey-server /tmp/valkey.conf
+        fi
+        exec valkey-server --appendonly yes
     healthcheck:
-      test: ["CMD", "valkey-cli", "ping"]
+      test: ["CMD-SHELL", "if [ -n \"$$VALKEY_PASSWORD\" ]; then valkey-cli --user \"$${VALKEY_USERNAME:-slime}\" -a \"$$VALKEY_PASSWORD\" --no-auth-warning ping; else valkey-cli ping; fi | grep -q PONG"]
       interval: 10s
       timeout: 3s
       retries: 5
 
   clickhouse:
-    image: clickhouse/clickhouse-server:26.7.3.19
+    # Keep the existing public default to avoid downgrading existing data volumes.
+    # A fresh deployment may choose the archive's tested image via CLICKHOUSE_IMAGE.
+    image: ${CLICKHOUSE_IMAGE:-clickhouse/clickhouse-server:26.7.3.19}
     container_name: slime_core_clickhouse
     restart: unless-stopped
     ports:
@@ -79,7 +100,7 @@ services:
     container_name: slime_core_backend
     volumes:
       - ./backend:/app
-    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload --proxy-headers --forwarded-allow-ips=*
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload --proxy-headers --forwarded-allow-ips=10.0.0.0/8,172.16.0.0/12,192.168.0.0/16
 
   alerts-worker:
     <<: *backend-common

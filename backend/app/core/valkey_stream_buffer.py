@@ -8,10 +8,40 @@ import threading
 import time
 from dataclasses import dataclass, field
 from typing import Any
+from uuid import uuid4
 
 from app.core.valkey import valkey_client
 
 logger = logging.getLogger(__name__)
+
+
+# One checkpoint per logical batch, not one key per telemetry event. Valkey
+# executes this script without interleaving. Reserve progress before XADD and
+# revert it if XADD fails (Lua errors do not roll back prior writes). Retrying
+# the same batch after a lost response resumes at the stored cursor.
+_BATCH_CHECKPOINT_TTL_SECONDS = 3600
+_APPEND_BATCH_LUA = r"""
+local previous = tonumber(redis.call('GET', KEYS[2]) or '0')
+local total = #ARGV - 2
+if previous < 0 or previous > total then
+    return redis.error_reply('invalid telemetry batch checkpoint')
+end
+for i = previous + 1, total do
+    redis.call('SET', KEYS[2], i, 'EX', ARGV[2])
+    local result = redis.pcall('XADD', KEYS[1], 'MAXLEN', '~', ARGV[1], '*', 'payload', ARGV[i + 2])
+    if type(result) == 'table' and result.err then
+        if i == 1 then
+            redis.call('DEL', KEYS[2])
+        else
+            redis.call('SET', KEYS[2], i - 1, 'EX', ARGV[2])
+        end
+        return result
+    end
+end
+-- Extend the retry horizon on successful replay, without duplicating rows.
+redis.call('EXPIRE', KEYS[2], ARGV[2])
+return total
+"""
 
 
 @dataclass
@@ -34,7 +64,7 @@ class BufferedValkeyStreamWriter:
     """Non-blocking producer for Valkey Streams.
 
     API request handlers only enqueue Python dictionaries into a bounded local
-    queue. A dedicated daemon thread batches XADD calls into one Valkey pipeline.
+    queue. A dedicated daemon thread appends each batch with a retry checkpoint.
     This keeps synchronous network I/O away from the ASGI event loop while still
     preserving the existing Valkey Stream worker architecture.
     """
@@ -123,24 +153,23 @@ class BufferedValkeyStreamWriter:
         return batch
 
     def _send_batch(self, batch: list[dict[str, Any]]) -> None:
+        if not batch:
+            return
+        # Freeze both identity and payload across all network retries. Separate
+        # batches with identical payloads are distinct legitimate events.
+        marker = f"{self.stream}:producer-batch:{uuid4().hex}"
+        serialized = None
         attempt = 0
         while True:
             try:
+                if serialized is None:
+                    serialized = [json.dumps(payload, ensure_ascii=False, default=str) for payload in batch]
                 pipeline = valkey_client.pipeline(transaction=False)
-                for payload in batch:
-                    pipeline.xadd(
-                        self.stream,
-                        {
-                            "payload": json.dumps(
-                                payload,
-                                ensure_ascii=False,
-                                default=str,
-                            )
-                        },
-                        maxlen=self.max_len,
-                        approximate=True,
-                    )
-                pipeline.execute()
+                pipeline.eval(_APPEND_BATCH_LUA, 2, self.stream, marker,
+                              self.max_len, _BATCH_CHECKPOINT_TTL_SECONDS, *serialized)
+                replies = pipeline.execute()
+                if replies != [len(batch)]:
+                    raise RuntimeError("Unexpected telemetry append result")
                 with self._counters.lock:
                     self._counters.sent += len(batch)
                     self._counters.batches += 1

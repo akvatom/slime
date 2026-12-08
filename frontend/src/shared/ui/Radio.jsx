@@ -30,3 +30,5 @@ export default function Radio({
         </label>
     );
 }
+
+Radio.fieldControl = true;

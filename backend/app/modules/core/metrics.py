@@ -86,3 +86,40 @@ def get_metric_series(name: str, minutes: int = 60) -> list[dict]:
         })
 
     return output
+
+
+def get_metric_series_many(names: list[str], minutes: int = 60) -> dict[str, list[dict]]:
+    """Read several metric series in one query, with a common minute grid."""
+    names = list(dict.fromkeys(names))
+    if not names:
+        return {}
+    client = get_clickhouse_client()
+    result = client.query(
+        """
+        SELECT
+            name,
+            toStartOfMinute(created_at) AS bucket,
+            sum(value) AS total
+        FROM app_metrics
+        WHERE name IN {names:Array(String)}
+          AND created_at >= now() - INTERVAL {minutes:UInt32} MINUTE
+        GROUP BY name, bucket
+        ORDER BY name ASC, bucket ASC
+        """,
+        parameters={"names": names, "minutes": minutes},
+    )
+    by_name: dict[str, dict] = {name: {} for name in names}
+    for name, bucket, total in result.result_rows:
+        by_name[name][bucket.replace(second=0, microsecond=0)] = int(total)
+
+    now = now_utc().replace(second=0, microsecond=0)
+    output: dict[str, list[dict]] = {}
+    for name, by_time in by_name.items():
+        output[name] = []
+        for i in range(minutes - 1, -1, -1):
+            dt = now - timedelta(minutes=i)
+            output[name].append({
+                "time": dt.isoformat(),
+                "value": by_time.get(dt.replace(tzinfo=None), 0),
+            })
+    return output

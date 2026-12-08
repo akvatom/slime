@@ -77,3 +77,7 @@
         grid-template-columns: 1fr;
     }
 }
+
+.heatmap-wrap, .chart-box { min-width: 0; max-width: 100%; }
+.heatmap-hours, .heatmap-row { width: max-content; }
+.rate-whitelist-form > * { min-width: 0; }

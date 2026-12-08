@@ -12,9 +12,10 @@ python-multipart==0.0.20
 email-validator==2.3.0
 valkey==6.1.1
 clickhouse-connect==0.8.15
-pyotp
-qrcode[pil]
-requests
+pyotp==2.10.0
+qrcode[pil]==8.2
+requests==2.34.2
+cryptography==46.0.3
+tzdata==2025.2
 openpyxl==3.1.5
-
-boto3>=1.34,<2
+boto3==1.43.75

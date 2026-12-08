@@ -16,6 +16,9 @@ branch_labels = None
 depends_on = None
 
 def upgrade() -> None:
+    # This revision ID has 33 characters; the default Alembic version column is VARCHAR(32).
+    # Widen before Alembic records this revision; keep all existing revision IDs.
+    op.alter_column("alembic_version", "version_num", type_=sa.String(64), existing_type=sa.String(32), existing_nullable=False)
     op.create_table(
         "core_storage_profiles",
         sa.Column("id", sa.Integer(), nullable=False),

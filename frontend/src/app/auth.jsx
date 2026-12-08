@@ -7,7 +7,7 @@ import {
     refreshTokenRequest,
     clearApiCache,
 } from "../modules/core/api";
-
+import { clearAccessToken, getAccessToken, setAccessToken } from "../shared/auth/tokenStore";
 
 const AuthContext = createContext(null);
 
@@ -15,21 +15,25 @@ export function AuthProvider({ children }) {
     const [user, setUser] = useState(null);
     const [isLoading, setIsLoading] = useState(true);
 
-    async function refreshCurrentUser() {
-        const token = localStorage.getItem("access_token");
-
-        if (!token) {
-            setUser(null);
-            setIsLoading(false);
-            return;
+    async function establishFromRefreshCookie() {
+        const data = await refreshTokenRequest();
+        if (!data?.access_token) {
+            throw new Error("Session refresh failed");
         }
+        setAccessToken(data.access_token);
+        return data;
+    }
 
+    async function refreshCurrentUser() {
         try {
-            const me = await getMeRequest();
+            if (!getAccessToken()) {
+                await establishFromRefreshCookie();
+            }
+            const me = await getMeRequest({ force: true });
             setUser(me);
         } catch {
-            localStorage.removeItem("access_token");
-            localStorage.removeItem("refresh_token");
+            clearAccessToken();
+            clearApiCache();
             setUser(null);
         } finally {
             setIsLoading(false);
@@ -39,30 +43,18 @@ export function AuthProvider({ children }) {
     async function login(username, password, otpCode = "", rememberDevice = false) {
         const data = await loginRequest(username, password, otpCode, rememberDevice);
 
-        if (data.requires_2fa) {
-            return data;
-        }
-        localStorage.setItem("access_token", data.access_token);
-        localStorage.setItem("refresh_token", data.refresh_token);
-
-        const me = await getMeRequest();
+        setAccessToken(data.access_token);
+        const me = await getMeRequest({ force: true });
         setUser(me);
-
         return me;
     }
 
-
     async function logout() {
-        const refreshToken = localStorage.getItem("refresh_token");
-
         try {
-            if (refreshToken) {
-                await logoutRequest(refreshToken);
-            }
+            await logoutRequest();
         } catch {
         } finally {
-            localStorage.removeItem("access_token");
-            localStorage.removeItem("refresh_token");
+            clearAccessToken();
             clearApiCache();
             setUser(null);
         }
@@ -83,74 +75,53 @@ export function AuthProvider({ children }) {
     }), [user, isLoading]);
 
     useEffect(() => {
+        // One-time cleanup after migrating browser auth from localStorage to
+        // HttpOnly refresh cookies + in-memory access tokens.
+        try {
+            localStorage.removeItem("access_token");
+            localStorage.removeItem("refresh_token");
+        } catch {
+            // Storage may be unavailable in hardened/private browser modes.
+        }
         refreshCurrentUser();
     }, []);
 
     useEffect(() => {
         const interval = setInterval(async () => {
-            const refreshToken = localStorage.getItem("refresh_token");
-
-            if (!refreshToken) {
-                return;
-            }
-
+            if (!user) return;
             try {
-                const data = await refreshTokenRequest(refreshToken);
-
-                localStorage.setItem("access_token", data.access_token);
-                localStorage.setItem("refresh_token", data.refresh_token);
-
+                await establishFromRefreshCookie();
                 clearApiCache();
-
                 const me = await getMeRequest({ force: true });
                 setUser(me);
             } catch {
-                localStorage.removeItem("access_token");
-                localStorage.removeItem("refresh_token");
+                clearAccessToken();
                 clearApiCache();
                 setUser(null);
             }
         }, 10 * 60 * 1000);
 
         return () => clearInterval(interval);
-    }, []);
+    }, [user]);
 
     useEffect(() => {
         async function handleVisibilityChange() {
-            if (document.visibilityState !== "visible") {
-                return;
-            }
-
-            const refreshToken = localStorage.getItem("refresh_token");
-
-            if (!refreshToken) {
-                return;
-            }
-
+            if (document.visibilityState !== "visible" || !user) return;
             try {
-                const data = await refreshTokenRequest(refreshToken);
-
-                localStorage.setItem("access_token", data.access_token);
-                localStorage.setItem("refresh_token", data.refresh_token);
-
+                await establishFromRefreshCookie();
                 clearApiCache();
-
                 const me = await getMeRequest({ force: true });
                 setUser(me);
             } catch {
-                localStorage.removeItem("access_token");
-                localStorage.removeItem("refresh_token");
+                clearAccessToken();
                 clearApiCache();
                 setUser(null);
             }
         }
 
         document.addEventListener("visibilitychange", handleVisibilityChange);
-
-        return () => {
-            document.removeEventListener("visibilitychange", handleVisibilityChange);
-        };
-    }, []);
+        return () => document.removeEventListener("visibilitychange", handleVisibilityChange);
+    }, [user]);
 
     return (
         <AuthContext.Provider value={value}>
@@ -161,10 +132,6 @@ export function AuthProvider({ children }) {
 
 export function useAuth() {
     const context = useContext(AuthContext);
-
-    if (!context) {
-        throw new Error("useAuth must be used inside AuthProvider");
-    }
-
+    if (!context) throw new Error("useAuth must be used inside AuthProvider");
     return context;
 }

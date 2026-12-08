@@ -1,7 +1,10 @@
+import hmac
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from sqlalchemy.orm import Session
 
 from app.core.audit import audit_event
+from app.core.config import settings as core_settings
+from app.core.request_body import read_json_object_limited
 from app.core.db import get_db
 from app.core.permissions import require_flag
 from app.models.core.user import User
@@ -129,7 +132,7 @@ async def telegram_webhook(
         )
         raise HTTPException(status_code=404, detail="Webhook not found")
 
-    if webhook_secret and x_telegram_bot_api_secret_token != webhook_secret:
+    if webhook_secret and not hmac.compare_digest(str(webhook_secret), str(x_telegram_bot_api_secret_token or "")):
         audit_event(
             action="TELEGRAM_WEBHOOK_REJECTED",
             entity_type="telegram_bot",
@@ -137,7 +140,7 @@ async def telegram_webhook(
         )
         raise HTTPException(status_code=403, detail="Invalid webhook secret")
 
-    update = await request.json()
+    update = await read_json_object_limited(request, max_bytes=core_settings.TELEGRAM_WEBHOOK_MAX_BODY_BYTES)
     link_result = TelegramLinkService(db).handle_system_bot_update(update)
 
     chat_id = (update.get("message") or {}).get("chat", {}).get("id")

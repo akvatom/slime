@@ -56,6 +56,9 @@ export default function AccountPage() {
     const [twoFactor, setTwoFactor] = useState(null);
     const [twoFactorSetup, setTwoFactorSetup] = useState(null);
     const [twoFactorCode, setTwoFactorCode] = useState("");
+    const [twoFactorCurrentPassword, setTwoFactorCurrentPassword] = useState("");
+    const [twoFactorCurrentCode, setTwoFactorCurrentCode] = useState("");
+    const [twoFactorDisablePassword, setTwoFactorDisablePassword] = useState("");
     const [twoFactorDisableCode, setTwoFactorDisableCode] = useState("");
     const [backupCodes, setBackupCodes] = useState([]);
     const [backupCodeOtp, setBackupCodeOtp] = useState("");
@@ -179,7 +182,10 @@ export default function AccountPage() {
         setError("");
 
         try {
-            const data = await setupTwoFactorRequest();
+            const data = await setupTwoFactorRequest(
+                twoFactorCurrentPassword,
+                twoFactorCurrentCode.trim(),
+            );
             setTwoFactorSetup(data);
             setTwoFactorStep(1);
         } catch (err) {
@@ -215,7 +221,11 @@ export default function AccountPage() {
         setTwoFactorBusy(true);
 
         try {
-            await disableTwoFactorRequest(twoFactorDisableCode.trim());
+            await disableTwoFactorRequest(
+                twoFactorDisablePassword,
+                twoFactorDisableCode.trim(),
+            );
+            setTwoFactorDisablePassword("");
             setTwoFactorDisableCode("");
             setBackupCodes([]);
             setShowTwoFactorModal(false);
@@ -323,6 +333,9 @@ export default function AccountPage() {
 
     function openTwoFactorWizard() {
         setTwoFactorCode("");
+        setTwoFactorCurrentPassword("");
+        setTwoFactorCurrentCode("");
+        setTwoFactorDisablePassword("");
         setTwoFactorDisableCode("");
         setBackupCodeOtp("");
         setBackupCodes([]);
@@ -420,7 +433,7 @@ export default function AccountPage() {
                     <WizardShell>
                         <WizardPanel>
                             <h4>2FA включена</h4>
-                            <p>Здесь можно пересоздать backup codes или отключить двухфакторную аутентификацию. Для обоих действий нужен текущий OTP-код.</p>
+                            <p>Здесь можно пересоздать backup codes или отключить двухфакторную аутентификацию. Для отключения нужны текущий пароль и одноразовый код.</p>
 
                             {backupCodes.length > 0 && (
                                 <div className="backup-codes-box">
@@ -445,6 +458,15 @@ export default function AccountPage() {
                             </form>
 
                             <form onSubmit={handleDisableTwoFactor} className="two-factor-form">
+                                <Field label="Текущий пароль">
+                                    <TextInput
+                                        type="password"
+                                        value={twoFactorDisablePassword}
+                                        onChange={(e) => setTwoFactorDisablePassword(e.target.value)}
+                                        autoComplete="current-password"
+                                        required
+                                    />
+                                </Field>
                                 <Field label="Код для отключения 2FA">
                                     <TextInput
                                         value={twoFactorDisableCode}
@@ -484,9 +506,28 @@ export default function AccountPage() {
 
                     {twoFactorStep === 0 && (
                         <WizardPanel>
-                            <h4>Подготовь OTP-приложение</h4>
-                            <p>Открой Google Authenticator, Aegis, 1Password или другое приложение с TOTP-кодами.</p>
-                            <p>На следующем шаге Slime создаст секрет и покажет QR-код.</p>
+                            <h4>Подтверди текущую учётную запись</h4>
+                            <p>Перед созданием нового 2FA-секрета нужен текущий пароль.</p>
+                            <Field label="Текущий пароль">
+                                <TextInput
+                                    type="password"
+                                    value={twoFactorCurrentPassword}
+                                    onChange={(e) => setTwoFactorCurrentPassword(e.target.value)}
+                                    autoComplete="current-password"
+                                    required
+                                />
+                            </Field>
+                            {twoFactor?.enabled && (
+                                <Field label="Текущий 2FA код">
+                                    <TextInput
+                                        value={twoFactorCurrentCode}
+                                        onChange={(e) => setTwoFactorCurrentCode(e.target.value)}
+                                        placeholder="123456 или backup code"
+                                        required
+                                    />
+                                </Field>
+                            )}
+                            <p>После проверки старый 2FA останется активным до подтверждения нового QR-кода.</p>
                         </WizardPanel>
                     )}
 

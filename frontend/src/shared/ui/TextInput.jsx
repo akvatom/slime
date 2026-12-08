@@ -27,3 +27,5 @@ const TextInput = forwardRef(function TextInput(
 });
 
 export default TextInput;
+
+TextInput.fieldControl = true;

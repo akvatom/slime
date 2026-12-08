@@ -359,3 +359,7 @@
     -webkit-appearance: none;
 }
 
+.dynamic-entity-fields{display:flex;flex-direction:column;gap:14px}.dynamic-entity-fields-section{display:flex;flex-direction:column;gap:9px;padding-top:6px}.dynamic-entity-fields-section>strong{font-size:13px;color:var(--text-soft)}.dynamic-entity-fields-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}@media(max-width:720px){.dynamic-entity-fields-grid{grid-template-columns:1fr}}
+
+.field > .field-label { font-size: 14px; font-weight: 600; color: var(--text-on-dark); }
+.field, .field > *, .form-grid > * { min-width: 0; }

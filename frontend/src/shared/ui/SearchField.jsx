@@ -11,3 +11,5 @@ export default function SearchField({ className = "", ...props }) {
         />
     );
 }
+
+SearchField.fieldControl = true;

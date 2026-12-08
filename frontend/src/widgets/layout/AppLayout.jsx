@@ -1,13 +1,14 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
-import { Bell, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Github, Home, Instagram, Send, X } from "lucide-react";
+import { Bell, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Github, Home, Instagram, Menu, Send, X } from "lucide-react";
 import { useAuth } from "../../app/auth";
 import { useI18n } from "../../app/i18n";
 import { branding } from "../../app/branding";
 import SlimeLogo from "../../shared/ui/SlimeLogo";
 import { triggerSlimeSplash } from "../../shared/ui/slimeSplash";
 import Button from "../../shared/ui/Button";
+import { focusElement, topModal } from "../../shared/ui/modalScope";
 import {
     getNotificationsCountRequest,
     getNotificationsRequest,
@@ -131,16 +132,37 @@ function routeHasAccess(route, hasFlag) {
 }
 
 function getVisibleModules(modules, hasFlag) {
-    return modules
+    const visible = modules
         .map((module) => {
             const visibleRoutes = (module.routes || []).filter((route) => !route.navHidden && routeHasAccess(route, hasFlag));
-
-            return {
-                ...module,
-                visibleRoutes,
-            };
+            return { ...module, visibleRoutes };
         })
         .filter((module) => module.visibleRoutes.length > 0);
+
+    const result = [];
+    const grouped = new Map();
+    for (const module of visible) {
+        const group = module.navigationGroup;
+        if (!group?.key) {
+            result.push(module);
+            continue;
+        }
+        let target = grouped.get(group.key);
+        if (!target) {
+            target = {
+                key: group.key,
+                title: group.title || module.title,
+                icon: group.icon || module.icon,
+                collapsedIcon: group.collapsedIcon || group.icon || module.collapsedIcon || module.icon,
+                forceRouteGroup: true,
+                visibleRoutes: [],
+            };
+            grouped.set(group.key, target);
+            result.push(target);
+        }
+        target.visibleRoutes.push(...module.visibleRoutes.map((route) => ({ ...route, sourceModuleKey: module.key })));
+    }
+    return result;
 }
 
 function CollapsedModuleMenu({ menu, menuRef, onClose }) {
@@ -298,10 +320,52 @@ function DeveloperCoreModal({ closing = false, onClose }) {
 
 export default function AppLayout({ children = null, modules = [] }) {
     const { user, logout, hasFlag } = useAuth();
-    const { intlLocale } = useI18n();
+    const { intlLocale, language } = useI18n();
     const location = useLocation();
 
-    const [isCollapsed, setIsCollapsed] = useState(false);
+    const [desktopCollapsed, setDesktopCollapsed] = useState(() => localStorage.getItem("sidebar_collapsed") === "true");
+    const [isMobile, setIsMobile] = useState(() => window.matchMedia("(max-width: 960px)").matches);
+    const [mobileOpen, setMobileOpen] = useState(false);
+    const drawerOpen = isMobile && mobileOpen;
+    const isCollapsed = !isMobile && desktopCollapsed;
+    const mobileToggleRef = useRef(null);
+    const sidebarRef = useRef(null);
+    const drawerCloseRef = useRef(null);
+    const wasDrawerOpen = useRef(false);
+    const mobileLabel = language === "ru" ? "Открыть меню" : "Open menu";
+    const closeLabel = language === "ru" ? "Закрыть меню" : "Close menu";
+    const navLabel = language === "ru" ? "Навигация" : "Navigation";
+
+    useEffect(() => {
+        const mq = window.matchMedia("(max-width: 960px)");
+        const update = () => { setIsMobile(mq.matches); setMobileOpen(false); };
+        mq.addEventListener("change", update);
+        return () => mq.removeEventListener("change", update);
+    }, []);
+    useEffect(() => { setMobileOpen(false); }, [location.pathname]);
+    useEffect(() => {
+        if (!drawerOpen) {
+            if (wasDrawerOpen.current && isMobile) focusElement(mobileToggleRef.current);
+            wasDrawerOpen.current = false;
+            return undefined;
+        }
+        wasDrawerOpen.current = true;
+        focusElement(drawerCloseRef.current);
+        function handleKey(event) {
+            if (event.defaultPrevented || topModal()) return;
+            if (event.key === "Escape") { event.preventDefault(); setMobileOpen(false); }
+            if (event.key === "Tab") {
+                const controls = Array.from(sidebarRef.current?.querySelectorAll('a[href],button:not(:disabled)') || []).filter(el => el.getClientRects().length);
+                if (!controls.length) return;
+                const index = controls.indexOf(document.activeElement);
+                if (index < 0 || (event.shiftKey ? index === 0 : index === controls.length - 1)) {
+                    event.preventDefault(); focusElement(event.shiftKey ? controls.at(-1) : controls[0]);
+                }
+            }
+        }
+        window.addEventListener("keydown", handleKey);
+        return () => window.removeEventListener("keydown", handleKey);
+    }, [drawerOpen, isMobile]);
     const [collapsedGroups, setCollapsedGroups] = useState({});
     const [collapsedModuleMenu, setCollapsedModuleMenu] = useState(null);
 
@@ -324,6 +388,7 @@ export default function AppLayout({ children = null, modules = [] }) {
     const [notificationPanelClosing, setNotificationPanelClosing] = useState(false);
     const [developerModalOpen, setDeveloperModalOpen] = useState(false);
     const [developerModalClosing, setDeveloperModalClosing] = useState(false);
+    useEffect(() => { if (developerModalOpen) setMobileOpen(false); }, [developerModalOpen]);
 
     useEffect(() => {
         notificationCountRef.current = notificationCount;
@@ -354,11 +419,6 @@ export default function AppLayout({ children = null, modules = [] }) {
 
 
     useEffect(() => {
-        const savedSidebar = localStorage.getItem("sidebar_collapsed");
-        if (savedSidebar === "true") {
-            setIsCollapsed(true);
-        }
-
         const savedGroups = localStorage.getItem("sidebar_collapsed_groups");
         if (savedGroups) {
             try {
@@ -370,8 +430,8 @@ export default function AppLayout({ children = null, modules = [] }) {
     }, []);
 
     useEffect(() => {
-        localStorage.setItem("sidebar_collapsed", String(isCollapsed));
-    }, [isCollapsed]);
+        localStorage.setItem("sidebar_collapsed", String(desktopCollapsed));
+    }, [desktopCollapsed]);
 
     useEffect(() => {
         localStorage.setItem("sidebar_collapsed_groups", JSON.stringify(collapsedGroups));
@@ -379,7 +439,7 @@ export default function AppLayout({ children = null, modules = [] }) {
 
     useEffect(() => {
         setCollapsedModuleMenu(null);
-    }, [location.pathname, isCollapsed]);
+    }, [location.pathname, isCollapsed, isMobile]);
 
     useEffect(() => {
         if (!collapsedModuleMenu) return undefined;
@@ -629,8 +689,11 @@ export default function AppLayout({ children = null, modules = [] }) {
     const notificationSettings = getNotificationSettings();
 
     return (
-        <div className={`app-shell ${isCollapsed ? "app-shell-collapsed" : ""}`}>
-            <aside className={`sidebar ${isCollapsed ? "sidebar-collapsed" : ""}`}>
+        <div className={`app-shell ${isCollapsed ? "app-shell-collapsed" : ""} ${drawerOpen ? "app-shell-drawer-open" : ""}`}>
+            {drawerOpen && <div className="mobile-sidebar-backdrop" aria-hidden="true" onClick={() => setMobileOpen(false)} />}
+            <aside ref={sidebarRef} id="slime-main-navigation" className={`sidebar ${isCollapsed ? "sidebar-collapsed" : ""}`}
+                role={drawerOpen ? "dialog" : undefined} aria-modal={drawerOpen || undefined} aria-label={navLabel}>
+
                 <div className="sidebar-top">
                     <div className="brand-wrap">
                         {!isCollapsed && (
@@ -649,18 +712,19 @@ export default function AppLayout({ children = null, modules = [] }) {
                             </button>
                         )}
                         <button
+                            ref={drawerCloseRef}
                             className="sidebar-toggle slime-interactive"
                             type="button"
                             onPointerDown={triggerSlimeSplash}
-                            onClick={() => setIsCollapsed((prev) => !prev)}
-                            aria-label={isCollapsed ? "Развернуть меню" : "Свернуть меню"}
+                            onClick={() => isMobile ? setMobileOpen(false) : setDesktopCollapsed((prev) => !prev)}
+                            aria-label={isMobile ? closeLabel : (isCollapsed ? "Развернуть меню" : "Свернуть меню")}
                         >
-                            {isCollapsed ? <ChevronRight size={18} /> : <ChevronLeft size={18} />}
+                            {isMobile ? <X size={20} /> : isCollapsed ? <ChevronRight size={18} /> : <ChevronLeft size={18} />}
                         </button>
                     </div>
                 </div>
 
-                <div className="sidebar-group">
+                <nav className="sidebar-group" aria-label={navLabel} onClick={(event) => { if (isMobile && event.target.closest("a[href]")) setMobileOpen(false); }}>
                     <NavLink
                         to="/"
                         end
@@ -694,7 +758,7 @@ export default function AppLayout({ children = null, modules = [] }) {
                                     className={({ isActive }) =>
                                         `sidebar-link sidebar-link-with-icon slime-interactive ${isActive ? "active" : ""}`
                                     }
-                                    title={isCollapsed ? `${module.title} / ${route.navLabel}` : undefined}
+                                    title={`${module.title} / ${route.navLabel}`}
                                     onPointerDown={triggerSlimeSplash}
                                 >
                                     <span className="sidebar-icon">
@@ -741,6 +805,7 @@ export default function AppLayout({ children = null, modules = [] }) {
                                     onPointerDown={triggerSlimeSplash}
                                     onClick={() => toggleGroup(module.key)}
                                     title={module.title}
+                                    aria-expanded={!groupIsCollapsed}
                                 >
                                     <div className="sidebar-module-title-left">
                                         {moduleIcon && (() => {
@@ -791,7 +856,7 @@ export default function AppLayout({ children = null, modules = [] }) {
                             </div>
                         );
                     })}
-                </div>
+                </nav>
                 {branding.showPoweredBy && (
                     <div className="sidebar-branding">
                         {branding.poweredByText}
@@ -805,9 +870,10 @@ export default function AppLayout({ children = null, modules = [] }) {
                 onClose={() => setCollapsedModuleMenu(null)}
             />
 
-            <div className="content-shell">
+            <div className="content-shell" inert={drawerOpen || undefined}>
                 <header className="topbar">
                     <div className="topbar-left">
+                        {isMobile && <button ref={mobileToggleRef} type="button" className="mobile-sidebar-toggle slime-interactive" aria-label={mobileLabel} aria-controls="slime-main-navigation" aria-expanded={drawerOpen} onClick={() => setMobileOpen(true)}><Menu size={22} aria-hidden="true" /></button>}
                         <Clock />
                     </div>
 

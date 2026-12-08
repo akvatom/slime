@@ -10,6 +10,8 @@ from app.core.config import settings
 # catch valkey.exceptions.ConnectionError in their own loops.
 valkey_client = Valkey.from_url(
     settings.VALKEY_URL,
+    username=(settings.VALKEY_USERNAME or "slime") if settings.VALKEY_PASSWORD else None,
+    password=settings.VALKEY_PASSWORD or None,
     decode_responses=True,
     health_check_interval=30,
     socket_connect_timeout=5,

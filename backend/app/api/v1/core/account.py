@@ -18,6 +18,8 @@ from app.schemas.core.account import (
     AccountSecurityRead,
 )
 from app.services.core.two_factor_service import TwoFactorService
+from app.services.core.trusted_device_service import TrustedDeviceService
+from app.services.core.valkey_token_service import ValkeyTokenService
 
 router = APIRouter(prefix="/account", tags=["account"])
 
@@ -140,12 +142,19 @@ def change_account_password(
     current_user.password_hash = hash_password(data.new_password)
     db.commit()
 
+    revoked_sessions = ValkeyTokenService().revoke_all_user_sessions(current_user.id)
+    revoked_devices = TrustedDeviceService(db).revoke_all_devices(current_user)
+
     audit_event(
         action="ACCOUNT_PASSWORD_CHANGED",
         entity_type="user",
         entity_id=current_user.id,
         entity_name=current_user.username,
-        metadata={"two_factor_verified": True},
+        metadata={
+            "two_factor_verified": True,
+            "revoked_sessions": revoked_sessions,
+            "revoked_trusted_devices": revoked_devices,
+        },
     )
 
     return {"detail": "Password changed"}
